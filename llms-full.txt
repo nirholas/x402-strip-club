@@ -78,6 +78,7 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 [![three.js](https://img.shields.io/badge/three.js-WebGL-black.svg)](https://threejs.org)
 [![Node 20+](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](package.json)
 [![llms.txt](https://img.shields.io/badge/llms.txt-yes-555.svg)](llms.txt)
+[![Open in GitHub Codespaces](https://img.shields.io/badge/Codespaces-open-24292f.svg?logo=github)](https://codespaces.new/nirholas/x402-strip-club?quickstart=1)
 
 [Live club](https://three.ws/club) ·
 [Quick start](#quick-start) ·
@@ -96,6 +97,21 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 - **A real x402 merchant.** Every tip is an x402 v2 payment (`exact` scheme, USDC on Solana) that **your own server** verifies and settles. No facilitator, no third party, no account, no API key. The default price is $0.001 per dance and $0.01 for the cover.
 - **Built for AI agents.** Any agent that speaks x402 can tip with two HTTP requests. Agents that speak MCP get eight tools (`tip_dancer`, `leaderboard`, `get_payment_requirements` ...). The club publishes `/.well-known/x402`, `/openapi.json`, `/llms.txt`, an MCP server card and an A2A agent card so agents and directories can find it.
 - **Three ways to run:** a static demo with simulated tips (any static host, GitHub Pages included), the Node server in demo mode (free tips, no wallet), or the Node server in x402 mode (real USDC on devnet or mainnet).
+
+## Why this?
+
+Most x402 examples are one paid `GET` that returns a string. This is a complete
+merchant you can read in an afternoon and run as is:
+
+- **It settles its own payments.** Verification is offline and strict (exact
+  amount, mint, recipient, allowed instructions, replay guard), then the server
+  simulates, sends and confirms the transaction itself. No facilitator account.
+- **The payment does something you can see.** Everyone in the room watches the
+  dancer perform the moment a tip settles, so it is a good way to demo x402 to
+  people who have never heard of it.
+- **Humans and agents share one price list.** A wallet in the browser and an MCP
+  tool call pay the same `402`, with spend caps on the agent side.
+- **Free to try.** Demo mode and the static build need no wallet and no RPC.
 
 > **Content.** This is a stylised, non-explicit nightclub and pole-dance game: clothed avatars dance routines such as rumba, hip hop, capoeira and pole spins. There is no nudity and no sexual content.
 
@@ -429,7 +445,51 @@ One Node process behind HTTPS, optional Postgres, your own RPC. Docker image, Co
 | [Troubleshooting](docs/troubleshooting.md) | Common problems |
 | [Tutorials](docs/tutorials/README.md) | Local run, devnet tips, agent tips, Docker + Postgres, customizing |
 
-Working on the code with an AI assistant? Start with [AGENTS.md](AGENTS.md).
+Working on the code with an AI assistant? Start with [AGENTS.md](AGENTS.md). What comes next: [ROADMAP.md](ROADMAP.md). Help: [SUPPORT.md](SUPPORT.md).
+
+## FAQ
+
+<details>
+<summary><b>Does it move real money?</b></summary>
+
+Only with `CLUB_PAYMENTS=x402`. The default is demo mode: tips are free and simulated. Use `SOLANA_NETWORK=devnet` with devnet USDC from <https://faucet.circle.com> to test real payments without real money. The live club at <https://three.ws/club> takes real USDC on mainnet.
+</details>
+
+<details>
+<summary><b>Do I need a facilitator, an API key or an account?</b></summary>
+
+No. The server verifies and settles payments itself over a Solana RPC. Use your own RPC endpoint in production; the public ones are rate-limited.
+</details>
+
+<details>
+<summary><b>Who pays the network fee?</b></summary>
+
+The buyer, about 0.000005 SOL, unless you set `CLUB_FEE_PAYER_KEY`; then the club sponsors fees and buyers need only USDC. See [payments-x402.md](docs/payments-x402.md).
+</details>
+
+<details>
+<summary><b>Can an AI agent overspend?</b></summary>
+
+The stdio MCP server pays only Circle USDC and stops at `X402_STRIP_CLUB_MAX_USDC` per call (default 0.01) and `X402_STRIP_CLUB_SESSION_MAX_USDC` per session (default 0.05). The remote `/mcp` endpoint holds no keys and never pays. Give each agent its own small wallet.
+</details>
+
+<details>
+<summary><b>Can I change the dancers, prices, music or venue?</b></summary>
+
+Yes: names and prices are environment variables, and [tutorial 5](docs/tutorials/05-customize-dancers-music-and-venue.md) covers music, routines and the venue. Avatars load at runtime from `CLUB_ASSET_ORIGIN`.
+</details>
+
+<details>
+<summary><b>Is it explicit?</b></summary>
+
+No. Clothed, stylised avatars dance routines such as rumba, hip hop and pole spins. Contributions must keep it that way.
+</details>
+
+<details>
+<summary><b>It does not work. Where do I look?</b></summary>
+
+[docs/troubleshooting.md](docs/troubleshooting.md), then [SUPPORT.md](SUPPORT.md).
+</details>
 
 ## Credits and license
 
