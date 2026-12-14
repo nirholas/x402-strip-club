@@ -327,6 +327,9 @@ curl https://api.openai.com/v1/responses \
 
 Per-client details, troubleshooting and the safety model: [docs/mcp.md](docs/mcp.md) and [docs/agents.md](docs/agents.md).
 
+**On Glama:** [![x402-strip-club MCP server on Glama](https://glama.ai/mcp/servers/nirholas/x402-strip-club/badges/score.svg)](https://glama.ai/mcp/servers/nirholas/x402-strip-club)
+The [Glama listing](https://glama.ai/mcp/servers/nirholas/x402-strip-club) shows the tools and their quality score, and lets you try the server in the browser with the [MCP Inspector](https://glama.ai/mcp/inspector) before installing it.
+
 ## API
 
 All JSON, CORS open. Full reference: [docs/api.md](docs/api.md); machine-readable: `/openapi.json`.
@@ -436,6 +439,8 @@ No. Clothed, stylised avatars dance routines such as rumba, hip hop and pole spi
 ## Credits and license
 
 Extracted from [three.ws](https://three.ws), where the original club runs on Solana mainnet. Built with [three.js](https://threejs.org), [postprocessing](https://github.com/pmndrs/postprocessing), [@solana/web3.js](https://github.com/solana-foundation/solana-web3.js) and the [x402](https://x402.org) protocol. Venue and audio assets are CC0 or CC BY 4.0 (credited on screen); see [NOTICE](NOTICE) and [docs/assets.md](docs/assets.md). Avatars and animation clips load at runtime from `CLUB_ASSET_ORIGIN` and are not part of this repository.
+
+If the club is useful to you, you can [sponsor the maintainer](https://github.com/sponsors/nirholas).
 
 Code licensed under [Apache-2.0](LICENSE). Contributions welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: [SECURITY.md](SECURITY.md).
 
