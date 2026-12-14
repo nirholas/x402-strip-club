@@ -87,6 +87,13 @@ All notable changes to this project are documented here. The format follows
   charged" result.
 - README: why this project, FAQ, Codespaces button; the 402 quote is described
   as x402-mode only (a demo club books for free).
+- `tests/docs/drift.test.js` fails when an env var, API route or MCP tool is
+  undocumented, when `llms-full.txt` is stale, or when `package.json`,
+  `server.json` and the plugin manifests disagree on name or version.
+- Website: links to the live club, better per-page meta descriptions
+  (`<!-- description: … -->` in a doc overrides the first paragraph).
+- Translated READMEs (简体中文, 日本語, 한국어, Español, Português) and a launch kit
+  in `docs/launch/`.
 - New `SUPPORT.md`, `ROADMAP.md`, `GEMINI.md`, YAML issue forms, a devcontainer
   and `.editorconfig`. Agent instructions no longer reference the removed
   `CONTRACT.md`.

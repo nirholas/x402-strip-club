@@ -1,5 +1,7 @@
 # MCP server
 
+<!-- description: The x402 Strip Club MCP server: eight tools, stdio and Streamable HTTP transports, spend caps, and setup for Claude, ChatGPT, Cursor, VS Code, Gemini CLI and Grok. -->
+
 The club speaks the [Model Context Protocol](https://modelcontextprotocol.io), so
 Claude, ChatGPT, Cursor, VS Code, Gemini, Grok and any other MCP client can read
 the room and tip dancers. There are two transports over one set of tools:
@@ -74,7 +76,10 @@ message says so. Logs go to stderr; stdout carries only JSON-RPC.
 ## The remote endpoint
 
 Every club server answers MCP at `/mcp`: stateless, JSON responses (no SSE),
-batches allowed. `GET` returns 405, `DELETE` returns 200 (there are no sessions).
+batches of at most 20 messages (a larger batch gets `400`, "Invalid Request: a
+batch holds at most 20 messages"), run 4 at a time. Each tool call counts
+against the calling client's own rate limits, as if it had called the HTTP API
+directly. `GET` returns 405, `DELETE` returns 200 (there are no sessions).
 Inside the server the tools call the club over the loopback address, never the
 `Host` header, so a forged host cannot make the server fetch other sites.
 
@@ -84,7 +89,9 @@ curl -s localhost:8787/mcp -H 'content-type: application/json' \
 ```
 
 Hosted clients (claude.ai, ChatGPT, OpenAI and xAI APIs) need the club on public
-HTTPS. Set `CLUB_PUBLIC_URL` so links in results use your domain.
+HTTPS. Set `CLUB_PUBLIC_URL` so links in results use your domain. Without it the
+club builds links from the `Host` header (a malformed one falls back to
+`localhost`), and discovery documents vary by `Host`.
 
 ## Client setup
 

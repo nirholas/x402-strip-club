@@ -1,5 +1,7 @@
 # Troubleshooting
 
+<!-- description: Fixes for common x402 Strip Club problems: wallets, devnet USDC, payment error codes, settlement timeouts, proxies and rate limits. -->
+
 ## The page stays on "Loading the night…"
 
 - Open the browser console. A WebGL error means the browser or GPU cannot run

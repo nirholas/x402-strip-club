@@ -25,6 +25,7 @@ const OUT = resolve(ROOT, '_site');
 const DOCS = resolve(ROOT, 'docs');
 const SITE_URL = (process.env.SITE_URL || 'https://nirholas.github.io/x402-strip-club').replace(/\/+$/, '');
 const REPO = 'https://github.com/nirholas/x402-strip-club';
+const LIVE_CLUB = 'https://three.ws/club';
 const NAME = 'x402 Strip Club';
 const TAGLINE = 'Tip $0.001 in USDC. The dancer takes the stage.';
 const DESCRIPTION = 'A self-hostable 3D nightclub in the browser (three.js) where avatar dancers perform when someone tips $0.001 USDC over the x402 HTTP payment protocol on Solana. Humans tip with a wallet; AI agents pay the HTTP 402 directly or through the built-in MCP server.';
@@ -88,12 +89,15 @@ function plainText(md) {
 }
 
 function firstParagraph(md) {
+	// An explicit `<!-- description: … -->` comment in the Markdown wins (GitHub hides it).
+	const explicit = md.match(/<!--\s*description:\s*([\s\S]*?)\s*-->/);
+	if (explicit) return explicit[1].replace(/\s+/g, ' ').trim();
 	const body = md.replace(/^#[^\n]*\n/, '').replace(/```[\s\S]*?```/g, '');
 	for (const block of body.split(/\n\s*\n/)) {
 		const b = block.trim();
 		if (!b || /^(#|\||- |\d+\.|<|!\[)/.test(b)) continue;
 		const text = plainText(b);
-		if (text.length > 30) return text.length > 158 ? text.slice(0, 155).replace(/\s+\S*$/, '') + '…' : text;
+		if (text.length > 30 && !/:$/.test(text)) return text.length > 158 ? text.slice(0, 155).replace(/\s+\S*$/, '') + '…' : text;
 	}
 	return DESCRIPTION;
 }
@@ -252,7 +256,8 @@ function footer(root) {
 			<ul>
 				<li><a href="${root}docs/">Documentation</a></li>
 				<li><a href="${root}docs/tutorials/">Tutorials</a></li>
-				<li><a href="${root}demo/">Live demo</a></li>
+				<li><a href="${root}demo/">Demo (free)</a></li>
+				<li><a href="${LIVE_CLUB}" rel="noopener">Live club on three.ws</a></li>
 				<li><a href="${REPO}" rel="noopener">Source on GitHub</a></li>
 			</ul>
 			<ul>
@@ -378,13 +383,14 @@ ${topbar(root, 'home')}
 				<p class="lede">A self-hostable 3D nightclub in your browser. Dancers perform a routine only when someone tips <strong>$0.001 in USDC</strong> over the <a href="https://x402.org" rel="noopener">x402</a> payment protocol on Solana. People tip with a wallet. AI agents tip by paying the HTTP 402 themselves.</p>
 				<div class="cta">
 					<a class="btn btn-primary" href="demo/">Enter the demo club</a>
+					<a class="btn" href="${LIVE_CLUB}" rel="noopener">Live club (real USDC)</a>
 					<a class="btn" href="${REPO}" rel="noopener">Star on GitHub</a>
 					<a class="btn btn-ghost" href="docs/getting-started.html">Get started</a>
 				</div>
 				<ul class="chips" aria-label="Built with">
 					<li>x402 v2</li><li>Solana USDC</li><li>MCP server</li><li>three.js</li><li>Apache-2.0</li>
 				</ul>
-				<p class="note">The demo runs entirely in your browser: tips are simulated, no wallet needed.</p>
+				<p class="note">The demo runs entirely in your browser: tips are simulated, no wallet needed. The <a href="${LIVE_CLUB}" rel="noopener">live club on three.ws</a> takes real USDC on Solana.</p>
 			</div>
 			<div class="hero-art">${STAGE_SVG}<span class="price-tag">tip <b>$0.001</b></span></div>
 		</div>

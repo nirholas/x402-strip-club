@@ -1,5 +1,7 @@
 # API reference
 
+<!-- description: Every HTTP route of an x402 Strip Club server: the paid x402 routes, checkout helpers, the live room (tips, SSE stream, leaderboard), discovery, admin and rate limits. -->
+
 All routes return JSON unless noted. Errors look like this:
 
 ```json
@@ -163,7 +165,9 @@ Server-Sent Events. Events:
 | `tip` | A tip row, as in `/api/club/tips` |
 | `presence` | `{ "count": 12 }` when the number of viewers changes |
 
-A `:hb` comment every 15 seconds keeps proxies from closing the connection.
+A `:hb` comment every 15 seconds keeps proxies from closing the connection. A
+client that stops reading is disconnected once more than 256 KiB is waiting to
+be sent; `EventSource` reconnects on its own.
 Browsers reconnect automatically.
 
 ### `GET /api/club/leaderboard`
@@ -205,4 +209,8 @@ Enabled when `CLUB_ADMIN_TOKEN` is set. Send `Authorization: Bearer <token>`.
 
 Requests are limited per client IP with token buckets. Over the limit you get
 `429` with `Retry-After`. Set `CLUB_TRUST_PROXY=1` behind a reverse proxy, or
-every visitor shares the proxy's address.
+every visitor shares the proxy's address. IPv6 clients are counted per `/64`
+network, since one host usually controls a whole `/64`.
+
+`POST /api/solana-rpc` spends one token of its `rpc` bucket per call in a batch
+(burst 60, refilling 5 per second), so a batch of ten costs ten.

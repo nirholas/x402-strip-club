@@ -1,5 +1,7 @@
 # Architecture
 
+<!-- description: How x402 Strip Club fits together: the three.js client, the checkout, the Node server, the x402 payment pipeline, stores and the live room. -->
+
 ```
                  ┌──────────────────────────── browser ─────────────────────────────┐
                  │ index.html → src/main.js                                          │

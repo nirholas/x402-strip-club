@@ -818,6 +818,8 @@ build behaves the same way inside the browser.
 
 # API reference
 
+<!-- description: Every HTTP route of an x402 Strip Club server: the paid x402 routes, checkout helpers, the live room (tips, SSE stream, leaderboard), discovery, admin and rate limits. -->
+
 All routes return JSON unless noted. Errors look like this:
 
 ```json
@@ -981,7 +983,9 @@ Server-Sent Events. Events:
 | `tip` | A tip row, as in `/api/club/tips` |
 | `presence` | `{ "count": 12 }` when the number of viewers changes |
 
-A `:hb` comment every 15 seconds keeps proxies from closing the connection.
+A `:hb` comment every 15 seconds keeps proxies from closing the connection. A
+client that stops reading is disconnected once more than 256 KiB is waiting to
+be sent; `EventSource` reconnects on its own.
 Browsers reconnect automatically.
 
 ### `GET /api/club/leaderboard`
@@ -1023,7 +1027,11 @@ Enabled when `CLUB_ADMIN_TOKEN` is set. Send `Authorization: Bearer <token>`.
 
 Requests are limited per client IP with token buckets. Over the limit you get
 `429` with `Retry-After`. Set `CLUB_TRUST_PROXY=1` behind a reverse proxy, or
-every visitor shares the proxy's address.
+every visitor shares the proxy's address. IPv6 clients are counted per `/64`
+network, since one host usually controls a whole `/64`.
+
+`POST /api/solana-rpc` spends one token of its `rpc` bucket per call in a batch
+(burst 60, refilling 5 per second), so a batch of ten costs ten.
 
 
 ---
@@ -1031,6 +1039,8 @@ every visitor shares the proxy's address.
 <!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/mcp.md -->
 
 # MCP server
+
+<!-- description: The x402 Strip Club MCP server: eight tools, stdio and Streamable HTTP transports, spend caps, and setup for Claude, ChatGPT, Cursor, VS Code, Gemini CLI and Grok. -->
 
 The club speaks the [Model Context Protocol](https://modelcontextprotocol.io), so
 Claude, ChatGPT, Cursor, VS Code, Gemini, Grok and any other MCP client can read
@@ -1106,7 +1116,10 @@ message says so. Logs go to stderr; stdout carries only JSON-RPC.
 ## The remote endpoint
 
 Every club server answers MCP at `/mcp`: stateless, JSON responses (no SSE),
-batches allowed. `GET` returns 405, `DELETE` returns 200 (there are no sessions).
+batches of at most 20 messages (a larger batch gets `400`, "Invalid Request: a
+batch holds at most 20 messages"), run 4 at a time. Each tool call counts
+against the calling client's own rate limits, as if it had called the HTTP API
+directly. `GET` returns 405, `DELETE` returns 200 (there are no sessions).
 Inside the server the tools call the club over the loopback address, never the
 `Host` header, so a forged host cannot make the server fetch other sites.
 
@@ -1116,7 +1129,9 @@ curl -s localhost:8787/mcp -H 'content-type: application/json' \
 ```
 
 Hosted clients (claude.ai, ChatGPT, OpenAI and xAI APIs) need the club on public
-HTTPS. Set `CLUB_PUBLIC_URL` so links in results use your domain.
+HTTPS. Set `CLUB_PUBLIC_URL` so links in results use your domain. Without it the
+club builds links from the `Host` header (a malformed one falls back to
+`localhost`), and discovery documents vary by `Host`.
 
 ## Client setup
 
@@ -1367,6 +1382,8 @@ than this repository; the MCP tools pick the USDC `exact` option.
 
 # Configuration
 
+<!-- description: Every environment variable of the x402 Strip Club server: payments, network, prices, fee sponsoring, storage, branding, limits and admin. -->
+
 The server is configured with environment variables. `npm start` and Docker read
 them from the environment; copy [.env.example](../.env.example) to `.env` for a
 starting point. With nothing set the club runs in demo mode with an in-memory
@@ -1380,7 +1397,7 @@ Invalid settings stop the server at startup with a message naming the variable.
 |---|---|---|
 | `PORT` | `8787` | Port to listen on |
 | `HOST` | `0.0.0.0` | Interface to bind |
-| `CLUB_PUBLIC_URL` | derived from the request | Absolute base URL used in `/.well-known/x402`, `/openapi.json` and payment `resource` URLs. Set it in production |
+| `CLUB_PUBLIC_URL` | derived from the request | Absolute base URL used in `/.well-known/x402`, `/openapi.json`, MCP results and payment `resource` URLs. Set it in production; in x402 mode the server warns at startup when it is missing. Without it, URLs come from the `Host` header (a malformed one falls back to `localhost:PORT`) and discovery responses send `Vary: Host` |
 | `CLUB_TRUST_PROXY` | `0` | `1` takes the client IP from `X-Forwarded-For`. Only enable it behind a proxy that sets that header |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. Logs are one JSON object per line |
 
@@ -1475,6 +1492,8 @@ to your AI assistant, not the club server. Details in [MCP server](mcp.md).
 <!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/architecture.md -->
 
 # Architecture
+
+<!-- description: How x402 Strip Club fits together: the three.js client, the checkout, the Node server, the x402 payment pipeline, stores and the live room. -->
 
 ```
                  ┌──────────────────────────── browser ─────────────────────────────┐
@@ -1732,6 +1751,8 @@ connections are long-lived, so prefer least-connections balancing.
 
 # Assets
 
+<!-- description: Where the venues, props, music and avatars of x402 Strip Club come from, their licenses, and how to rebuild or replace them. -->
+
 ## What ships in the repository
 
 | Path | What | License |
@@ -1784,6 +1805,8 @@ for the walk-in venues.
 <!-- source: https://github.com/nirholas/x402-strip-club/blob/main/docs/troubleshooting.md -->
 
 # Troubleshooting
+
+<!-- description: Fixes for common x402 Strip Club problems: wallets, devnet USDC, payment error codes, settlement timeouts, proxies and rate limits. -->
 
 ## The page stays on "Loading the night…"
 

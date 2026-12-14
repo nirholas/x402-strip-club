@@ -1,5 +1,7 @@
 # Configuration
 
+<!-- description: Every environment variable of the x402 Strip Club server: payments, network, prices, fee sponsoring, storage, branding, limits and admin. -->
+
 The server is configured with environment variables. `npm start` and Docker read
 them from the environment; copy [.env.example](../.env.example) to `.env` for a
 starting point. With nothing set the club runs in demo mode with an in-memory
@@ -13,7 +15,7 @@ Invalid settings stop the server at startup with a message naming the variable.
 |---|---|---|
 | `PORT` | `8787` | Port to listen on |
 | `HOST` | `0.0.0.0` | Interface to bind |
-| `CLUB_PUBLIC_URL` | derived from the request | Absolute base URL used in `/.well-known/x402`, `/openapi.json` and payment `resource` URLs. Set it in production |
+| `CLUB_PUBLIC_URL` | derived from the request | Absolute base URL used in `/.well-known/x402`, `/openapi.json`, MCP results and payment `resource` URLs. Set it in production; in x402 mode the server warns at startup when it is missing. Without it, URLs come from the `Host` header (a malformed one falls back to `localhost:PORT`) and discovery responses send `Vary: Host` |
 | `CLUB_TRUST_PROXY` | `0` | `1` takes the client IP from `X-Forwarded-For`. Only enable it behind a proxy that sets that header |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. Logs are one JSON object per line |
 

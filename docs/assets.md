@@ -1,5 +1,7 @@
 # Assets
 
+<!-- description: Where the venues, props, music and avatars of x402 Strip Club come from, their licenses, and how to rebuild or replace them. -->
+
 ## What ships in the repository
 
 | Path | What | License |
