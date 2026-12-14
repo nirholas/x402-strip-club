@@ -77,6 +77,15 @@
 	}
 }
 
+/* The style pickers are the main tip flow: iOS Safari zooms the page when a
+ * focused control is under 16px, so they opt back in to the guard above. */
+@media (max-width: 768px) {
+	select.club-pole-select,
+	select.club-agent-select {
+		font-size: 16px;
+	}
+}
+
 /* Reusable safe-area utility for any fixed-bottom UI that doesn't already
  * handle the iPhone home indicator. Apply via class — no automatic
  * targeting, so existing layouts are untouched. */

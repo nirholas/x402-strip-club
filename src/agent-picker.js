@@ -36,6 +36,16 @@ function ensureModelViewer() {
 	ensureModelViewerOrFallback(document);
 }
 
+/** The URL when it is http(s), else null (blocks javascript:, data: and friends). */
+export function safeHref(url) {
+	try {
+		const u = new URL(String(url ?? ''), typeof document !== 'undefined' ? document.baseURI : 'http://localhost/');
+		return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
+	} catch {
+		return null;
+	}
+}
+
 function esc(s) {
 	return String(s ?? '')
 		.replace(/&/g, '&amp;')
@@ -503,7 +513,9 @@ export class AgentPicker {
 		// Profile link
 		this._els.previewProfile.hidden = false;
 		// Profiles live on the asset origin's site, not this club.
-		this._els.previewProfile.href = assetUrl(a.home_url || `/agents/${encodeURIComponent(a.id)}`);
+		// home_url is third-party data: only http(s) may become a link target.
+		const profile = assetUrl(a.home_url || `/agents/${encodeURIComponent(a.id)}`);
+		this._els.previewProfile.href = safeHref(profile) || assetUrl(`/agents/${encodeURIComponent(a.id)}`);
 
 		// CTA
 		this._els.cta.disabled = false;

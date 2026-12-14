@@ -10,6 +10,7 @@
 // While a dancer performs, her tag shows who she is dancing for and how long
 // is left, read from the station each frame (no timers of its own).
 
+import { priceLabel } from './config.js';
 import { Raycaster, Vector2, Vector3 } from 'three';
 import { shortAddress } from './shared/address.js';
 
@@ -236,7 +237,7 @@ export class ClubTipHud {
 					<span class="club-tag-style"></span>
 					<svg class="club-tag-caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
 				</button>
-				<button type="button" class="club-tag-tip" disabled aria-disabled="true">Tip $0.001</button>
+				<button type="button" class="club-tag-tip" disabled aria-disabled="true">Tip ${escapeHtml(priceLabel('tip'))}</button>
 			</div>
 			<div class="club-tag-live" aria-live="polite"></div>
 			<div class="club-tag-tray" id="${trayId}" role="group" aria-label="Dance style for ${escapeHtml(name)}" hidden>
@@ -310,7 +311,7 @@ export class ClubTipHud {
 			const off = state === 'off' || state === 'local' || state === 'pending';
 			tag.tip.disabled = off;
 			tag.tip.setAttribute('aria-disabled', off ? 'true' : 'false');
-			if (state === 'ready' || state === 'off') tag.tip.textContent = 'Tip $0.001';
+			if (state === 'ready' || state === 'off') tag.tip.textContent = `Tip ${priceLabel('tip')}`;
 			else if (state === 'local') tag.tip.textContent = 'Your dance';
 		}
 		let live = '';
