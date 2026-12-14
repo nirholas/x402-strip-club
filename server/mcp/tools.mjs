@@ -227,6 +227,8 @@ export function createSpendLedger({ maxUsdc = DEFAULT_MAX_USDC, sessionMaxUsdc =
 	return {
 		/** resource URL → a payment handed over whose outcome is still unknown */
 		pending: new Map(),
+		/** resource URL → the price (atomics) get_payment_requirements last quoted */
+		quotes: new Map(),
 		perCallAtomics: perCall,
 		perSessionAtomics: perSession,
 		get spentAtomics() {
@@ -433,6 +435,14 @@ async function paidCall(ctx, { kind, path, maxUsdc }) {
 	}
 
 	// Caps first, then the network.
+	// The user approved the quoted price; if the club asks for more now, stop.
+	const quoted = ctx.spend.quotes?.get(resourceUrl);
+	if (quoted != null && BigInt(accept.amount) > BigInt(quoted)) {
+		const was = usd(quoted);
+		return result(`Refused: the price went up from the quoted ${was} USDC to ${quote.amountUsdc} USDC. Nothing was paid; quote again with get_payment_requirements and ask the user.`,
+			{ ok: false, paid: false, error: 'price_changed', quotedUsdc: was, price: quote, resourceUrl }, { isError: true });
+	}
+
 	// A payment this session already handed over whose outcome is unknown is
 	// resent as is: signing a new one would charge twice if the first lands.
 	const pending = ctx.spend.pending;
@@ -487,6 +497,7 @@ async function paidCall(ctx, { kind, path, maxUsdc }) {
 		);
 	}
 	pending?.delete(resourceUrl);
+	if (paid.ok) ctx.spend.quotes?.delete(resourceUrl);
 	if (!paid.ok) {
 		const code = paid.json?.error ?? `http_${paid.status}`;
 		const msg = paid.json?.message ?? paid.text?.slice(0, 200) ?? '';
@@ -716,6 +727,9 @@ export const TOOLS = [
 			const required = ctx.client.publicize(decodeB64Json(r.header('payment-required')) ?? r.json);
 			const accept = pickAccept(required);
 			const price = describeAccept(accept);
+			// What the user is shown here is what they approve: a later payment
+			// for this resource refuses to pay more than this quote.
+			if (accept) ctx.spend?.quotes?.set(resourceUrl, accept.amount);
 			return result(
 				price
 					? `${kind === 'tip' ? `A ${dance} by dancer ${dancer}` : 'The cover'} costs ${price.amountUsdc} USDC on Solana ${price.networkName}, paid to ${price.payTo}${price.feePayer ? ` (network fee sponsored by ${price.feePayer})` : ' (buyer pays the tiny SOL network fee)'}.`

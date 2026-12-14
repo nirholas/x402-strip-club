@@ -189,6 +189,22 @@ describe('tools/call', () => {
 		expect(spend.spentAtomics).toBe(2000n);
 	});
 
+	it('refuses to pay more than the price get_payment_requirements quoted', async () => {
+		let builds = 0;
+		const spend = createSpendLedger({ maxUsdc: '0.01', sessionMaxUsdc: '1' });
+		const s = server({ mode: 'x402', payer: { publicKey: 'Agent111', secretKey: new Uint8Array(64) }, spend, buildPayment: async () => `signed-${++builds}` });
+		const q = await call(s, 'get_payment_requirements', { kind: 'tip', dancer: '1', dance: 'rumba' });
+		expect(q.result.structuredContent.price.amountAtomics).toBe('1000');
+		const url = q.result.structuredContent.resourceUrl;
+		expect(spend.quotes.get(url)).toBe('1000');
+		// the user approved a lower price than the club asks now
+		spend.quotes.set(url, '500');
+		const r = await call(s, 'tip_dancer', { dancer: '1', dance: 'rumba' });
+		expect(r.result.structuredContent).toMatchObject({ ok: false, paid: false, error: 'price_changed', quotedUsdc: '0.0005' });
+		expect(builds).toBe(0);
+		expect(spend.spentAtomics).toBe(0n);
+	});
+
 	describe('a payment whose outcome is not known yet', () => {
 		// A club that answers paid requests from a script; unpaid ones get the usual 402.
 		function scriptedClub(answers, seen) {
