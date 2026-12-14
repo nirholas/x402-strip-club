@@ -80,7 +80,7 @@ Walkthrough: [run the club locally](docs/tutorials/01-run-the-club-locally.md), 
 
 ## Tip from an AI agent in 3 lines
 
-The price is the `402`. Ask, pay exactly that, ask again with the proof:
+The price is the `402`. Ask, pay exactly that, ask again with the proof (a club in x402 mode; a demo club skips the 402 and books the dance for free):
 
 ```sh
 curl -i "http://localhost:8787/api/x402/dance-tip?dancer=1&dance=rumba"      # 402 + PAYMENT-REQUIRED (the price)
@@ -91,7 +91,7 @@ curl -H "PAYMENT-SIGNATURE: $PAYMENT" "http://localhost:8787/api/x402/dance-tip?
 Or let the bundled script do the signing with an agent wallet:
 
 ```sh
-node examples/tip-agent.mjs --url http://localhost:8787 --dancer 1 --dance rumba --dry-run          # quote only
+node examples/tip-agent.mjs --url http://localhost:8787 --dancer 1 --dance rumba --dry-run          # quote only (x402 mode)
 node examples/tip-agent.mjs --url http://localhost:8787 --keypair ./agent.json --dancer 1 --dance rumba
 ```
 

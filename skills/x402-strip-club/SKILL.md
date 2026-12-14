@@ -34,7 +34,7 @@ If the `x402-strip-club` MCP server is connected, use its tools instead of raw H
 ```sh
 BASE=http://localhost:8787            # or the club's URL; https://three.ws is the original club
 curl -s $BASE/api/club/config         # absent on three.ws (404), use the 402 instead
-curl -si "$BASE/api/x402/dance-tip?dancer=1&dance=rumba"   # 402 + PAYMENT-REQUIRED (base64 JSON)
+curl -si "$BASE/api/x402/dance-tip?dancer=1&dance=rumba"   # x402 mode: 402 + PAYMENT-REQUIRED (base64 JSON); demo mode: 200, booked free
 curl -s "$BASE/api/club/leaderboard?window=day"
 curl -s "$BASE/api/club/tips?limit=10"
 ```
