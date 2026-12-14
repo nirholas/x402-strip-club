@@ -90,6 +90,8 @@ function fakeClub({ mode = 'x402', settle = 'ok', balance = '5000000' } = {}) {
 			if (settle === 'drop-once' && paidAttempts === 1) throw new DOMException('The operation timed out.', 'TimeoutError');
 			if (settle === 'pending-once' && paidAttempts === 1) return Response.json({ ok: false, x402Version: 2, error: 'settlement_timeout', message: 'The transaction did not confirm in time. It may still land; retry the same request with the same payment to check.', accepts: [accept()] }, { status: 402 });
 			if (settle === 'settling-once' && paidAttempts === 1) return Response.json({ ok: false, x402Version: 2, error: 'replayed', message: 'This payment is already being settled.', accepts: [accept()] }, { status: 402 });
+			if (settle === 'flagged-once' && paidAttempts === 1) return Response.json({ ok: false, x402Version: 2, error: 'settlement_timeout', message: 'Something new.', retrySamePayment: true, accepts: [accept()] }, { status: 402 });
+			if (settle === 'busy-once' && paidAttempts === 1) return Response.json({ ok: false, x402Version: 2, error: 'payment_in_progress', message: 'Another payment from this wallet is still settling.', accepts: [accept()] }, { status: 429, headers: { 'Retry-After': '1' } });
 			if (settle === 'no-receipt') return Response.json({ ok: true, admitted: false, banned: true, transaction: null });
 			if (settle === 'expired') return Response.json({ ok: false, x402Version: 2, error: 'blockhash_expired', message: 'Blockhash expired before the payment confirmed', accepts: [accept()] }, { status: 402 });
 			const receipt = { success: true, transaction: '5igSig', network: MAINNET, payer: 'Buyer111' };
@@ -249,7 +251,19 @@ describe('X402.pay', () => {
 		expect(ui.log).toEqual([]);
 	});
 
-	it.each(['drop-once', 'pending-once', 'settling-once'])('%s: offers Check again with the SAME payment, never a second signature', async (settle) => {
+	it('429 payment_in_progress: waits and repeats the same payment without asking', async () => {
+		const club = fakeClub({ settle: 'busy-once' });
+		const wallet = fakeWallet();
+		const { pay } = await checkout({ club, wallets: [wallet] });
+		const out = await pay({ endpoint: '/api/x402/dance-tip?dancer=1&dance=hiphop' });
+		expect(out.payment.transaction).toBe('5igSig');
+		expect(wallet.signTransaction).toHaveBeenCalledTimes(1);
+		const paid = club.calls.filter((c) => c.headers.get('payment-signature'));
+		expect(paid).toHaveLength(2);
+		expect(paid[1].headers.get('payment-signature')).toBe(paid[0].headers.get('payment-signature'));
+	});
+
+	it.each(['drop-once', 'pending-once', 'settling-once', 'flagged-once'])('%s: offers Check again with the SAME payment, never a second signature', async (settle) => {
 		const club = fakeClub({ settle });
 		const wallet = fakeWallet();
 		const { pay, ui } = await checkout({ club, wallets: [wallet] });
@@ -338,6 +352,8 @@ describe('isPendingAfterSend', () => {
 		[{ code: 'replayed', serverMessage: 'This payment is already being settled.' }, true],
 		[{ code: 'replayed', serverMessage: 'This payment was already used. Sign a new transaction.' }, false],
 		[{ code: 'simulation_failed', serverMessage: 'x' }, false],
+		[{ code: 'settlement_timeout', serverMessage: 'anything', retrySamePayment: true }, true],
+		[{ code: 'payment_in_progress' }, true],
 	])('%o → %s', (err, pending) => expect(isPendingAfterSend(err)).toBe(pending));
 
 	it('shows the server sentence for replayed and expired payments', () => {

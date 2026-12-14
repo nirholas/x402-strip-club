@@ -34,7 +34,11 @@ async function readBody(res) {
 function serverError(data, status) {
 	const code = data?.error || (status ? `http_${status}` : 'server');
 	const message = data?.message || data?.error_description || data?.error || `HTTP ${status}`;
-	return Object.assign(new Error(message), { code, error: data?.error, serverMessage: data?.message || null, status });
+	return Object.assign(new Error(message), {
+		code, error: data?.error, serverMessage: data?.message || null, status,
+		// Server says: outcome unknown, repeat with the SAME payment header.
+		retrySamePayment: data?.retrySamePayment === true,
+	});
 }
 
 function resolveEndpoint(endpoint) {
@@ -47,12 +51,23 @@ function resolveEndpoint(endpoint) {
 
 /** Pending, not failed: the signed payment went out and may still settle. */
 export function isPendingAfterSend(err) {
+	if (err?.retrySamePayment === true) return true;
+	if (err?.code === 'payment_in_progress') return true;
 	if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || err instanceof TypeError) return true;
+	// Older clubs (and three.ws) send no flag: fall back to their wording.
 	const msg = String(err?.serverMessage || err?.message || '');
 	if (err?.code === 'settlement_timeout') return /may still land|same payment/i.test(msg);
 	if (err?.code === 'replayed') return /being settled/i.test(msg);
 	if (err?.code === 'rpc_unavailable') return true;
 	return false;
+}
+
+const IN_PROGRESS_RETRIES = 5;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Retry-After in ms, clamped to 1..10 s (default 2 s). */
+export function retryAfterMs(res) {
+	const s = Number(res?.headers?.get?.('retry-after'));
+	return Math.min(10_000, Math.max(1000, Number.isFinite(s) && s > 0 ? s * 1000 : 2000));
 }
 
 export const PENDING_MESSAGE = 'Your payment was sent but has not confirmed yet. It may still land. Use Check again to look it up: it re-sends the same payment, so you are never charged twice.';
@@ -173,13 +188,23 @@ export function createCheckout({
 			const sendPaid = async (xPayment, run) => {
 				const stale = () => closed || run !== attempt;
 				try {
-					const res = await fetchImpl(url, {
-						...init,
-						headers: { ...init.headers, 'PAYMENT-SIGNATURE': xPayment },
-						signal: AbortSignal.timeout?.(PAID_REQUEST_TIMEOUT_MS),
-					});
-					const data = await readBody(res);
-					if (stale()) return;
+					let res;
+					let data;
+					// 429 payment_in_progress: another payment from this wallet is still
+					// settling. Wait as told and repeat the same payment a few times.
+					for (let tries = 0; ; tries++) {
+						res = await fetchImpl(url, {
+							...init,
+							headers: { ...init.headers, 'PAYMENT-SIGNATURE': xPayment },
+							signal: AbortSignal.timeout?.(PAID_REQUEST_TIMEOUT_MS),
+						});
+						data = await readBody(res);
+						if (stale()) return;
+						if (res.status !== 429 || data?.error !== 'payment_in_progress' || tries >= IN_PROGRESS_RETRIES) break;
+						ui.progress('settle', 'Another payment from this wallet is still settling. Waiting…');
+						await sleep(retryAfterMs(res));
+						if (stale()) return;
+					}
 					if (res.status === 402) {
 						const err = serverError(data, 402);
 						if (err.code === 'payment_required') err.code = 'settlement_failed';
