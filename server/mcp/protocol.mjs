@@ -144,6 +144,10 @@ export function validateArgs(schema, args) {
  *   readDoc?: (file: string) => Promise<string>, log?: (msg: string) => void,
  * }} opts
  */
+/** Largest JSON-RPC batch accepted, and how many of its messages run at once. */
+export const MAX_BATCH = 20;
+const BATCH_CONCURRENCY = 4;
+
 export function createMcpServer({ clientFor, payer = null, spend, remote = false, rpcUrl, buildPayment, readDoc, log = () => {} }) {
 	let negotiated = null; // stdio keeps state; HTTP passes the version per request
 	const docReader = readDoc ?? (async (file) => readFile(resolve(ROOT, file), 'utf8'));
@@ -266,11 +270,25 @@ export function createMcpServer({ clientFor, payer = null, spend, remote = false
 		}
 	}
 
-	/** Handle a single message or a batch. Returns a response, an array, or null. */
+	/**
+	 * Handle a single message or a batch. Returns a response, an array, or
+	 * null. A batch holds at most MAX_BATCH messages and runs BATCH_CONCURRENCY
+	 * at a time, so one request cannot fan out into thousands of tool calls.
+	 */
 	async function handleAny(payload, hints) {
 		if (Array.isArray(payload)) {
 			if (payload.length === 0) return rpcError(null, ERR.INVALID_REQUEST, 'Invalid Request: empty batch');
-			const out = (await Promise.all(payload.map((m) => handle(m, hints)))).filter(Boolean);
+			if (payload.length > MAX_BATCH) return rpcError(null, ERR.INVALID_REQUEST, `Invalid Request: a batch holds at most ${MAX_BATCH} messages`);
+			const results = new Array(payload.length);
+			let next = 0;
+			const worker = async () => {
+				while (next < payload.length) {
+					const i = next++;
+					results[i] = await handle(payload[i], hints);
+				}
+			};
+			await Promise.all(Array.from({ length: Math.min(BATCH_CONCURRENCY, payload.length) }, worker));
+			const out = results.filter(Boolean);
 			return out.length ? out : null;
 		}
 		return handle(payload, hints);

@@ -66,10 +66,13 @@ function loopbackOrigin(req) {
  *   fetch / apiBase: test hooks. By default requests go to the loopback origin of
  *   each incoming request's socket (falling back to baseUrl).
  */
-export function createMcpHttpHandler({ config = {}, baseUrl, fetch: fetchImpl, apiBase = null } = {}) {
+export function createMcpHttpHandler({ config = {}, baseUrl, fetch: fetchImpl, apiBase = null, internalToken = null } = {}) {
 	const base = String(baseUrl ?? config.publicUrl ?? 'http://localhost:8787').replace(/\/+$/, '');
 
-	async function handler(req, res) {
+	/**
+	 * @param {{ clientIp?: string }} [info] the caller's address as the app saw it
+	 */
+	async function handler(req, res, info = {}) {
 		const method = req.method ?? 'GET';
 		if (method === 'DELETE') return send(res, 200, { ok: true });
 		if (method === 'GET' || method === 'HEAD') {
@@ -96,9 +99,15 @@ export function createMcpHttpHandler({ config = {}, baseUrl, fetch: fetchImpl, a
 			return send(res, 400, rpcError(null, ERR.PARSE, 'Parse error: body is not valid JSON'));
 		}
 
-		const target = apiBase ?? loopbackOrigin(req) ?? base;
+		const loopback = apiBase ? null : loopbackOrigin(req);
+		const target = apiBase ?? loopback ?? base;
 		const forward = {};
-		if (config.trustProxy && req.headers?.['x-forwarded-for']) forward['x-forwarded-for'] = String(req.headers['x-forwarded-for']);
+		if (internalToken && loopback && info.clientIp) {
+			// Only ever sent to this process over loopback (see app.mjs callerIp).
+			forward['x-club-internal-client'] = `${internalToken} ${info.clientIp}`;
+		} else if (config.trustProxy && req.headers?.['x-forwarded-for']) {
+			forward['x-forwarded-for'] = String(req.headers['x-forwarded-for']);
+		}
 		const client = createClubClient({ baseUrl: base, apiBase: target, fetch: fetchImpl, headers: forward });
 		const server = createMcpServer({ clientFor: () => client, remote: true, payer: null });
 

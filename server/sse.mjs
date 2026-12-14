@@ -7,6 +7,9 @@
 
 import { CORS_HEADERS } from './http.mjs';
 
+/** Unsent bytes a stream may hold before the client counts as gone. */
+export const MAX_BUFFERED_BYTES = 256 * 1024;
+
 const SSE_HEADERS = {
 	'Content-Type': 'text/event-stream; charset=utf-8',
 	'Cache-Control': 'no-cache, no-transform',
@@ -75,6 +78,13 @@ export class SseHub {
 		for (const c of this.clients) {
 			if (c.res.writableEnded || c.res.destroyed) {
 				this.clients.delete(c);
+				continue;
+			}
+			// A client that stopped reading would make the server buffer every
+			// event for it indefinitely; drop it, EventSource reconnects.
+			if (c.res.writableLength > MAX_BUFFERED_BYTES) {
+				this.clients.delete(c);
+				c.res.destroy();
 				continue;
 			}
 			try {

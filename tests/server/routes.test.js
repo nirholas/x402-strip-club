@@ -6,6 +6,9 @@ import { Keypair } from '@solana/web3.js';
 import { DEFAULT_RATE_LIMITS } from '../../server/config.mjs';
 import { RpcError } from '../../server/solana.mjs';
 import { STYLES } from '../../shared/styles.js';
+import { limitKey, originFor } from '../../server/http.mjs';
+import { RateLimiter } from '../../server/rate-limit.mjs';
+import { MAX_BUFFERED_BYTES, SseHub } from '../../server/sse.mjs';
 import { call, openStream, startApp } from './_helpers.js';
 
 describe('demo mode routes', () => {
@@ -185,6 +188,28 @@ describe('demo mode routes', () => {
 		expect(o.body.openapi).toMatch(/^3\./);
 	});
 
+	it('discovery documents built from a hostile Host header', async () => {
+		// node's fetch will not send a forged Host; use node:http
+		const { request } = await import('node:http');
+		const get = (path, host) => new Promise((resolve, reject) => {
+			const u = new URL(t.base + path);
+			const r = request({ host: u.hostname, port: u.port, path, headers: { host } }, (res) => {
+				let body = '';
+				res.on('data', (d) => (body += d));
+				res.on('end', () => resolve({ headers: res.headers, body }));
+			});
+			r.on('error', reject);
+			r.end();
+		});
+		const ok = await get('/.well-known/x402', 'club.example.com');
+		expect(ok.body).toContain('http://club.example.com/api/x402/dance-tip');
+		// URLs come from Host here, so shared caches must key on it
+		expect(ok.headers.vary).toBe('Host');
+		const bad = await get('/.well-known/x402', 'evil.example/"><script>');
+		expect(bad.body).not.toContain('evil.example');
+		expect(bad.body).not.toContain('<script>');
+	});
+
 	it('GET /metrics', async () => {
 		const r = await call(t.base, '/metrics');
 		expect(r.status).toBe(200);
@@ -276,6 +301,135 @@ describe('rate limits', () => {
 		// Paid routes have their own bucket.
 		expect((await call(t.base, '/api/x402/dance-tip?dancer=1&dance=rumba')).status).toBe(200);
 		expect((await call(t.base, '/api/x402/dance-tip?dancer=1&dance=rumba')).status).toBe(429);
+	});
+});
+
+describe('request boundaries', () => {
+	it('originFor keeps a plain host[:port] and replaces anything else', () => {
+		const at = (host) => originFor({ headers: { host }, socket: {} }, { port: 8787 });
+		expect(at('club.example.com')).toBe('http://club.example.com');
+		expect(at('127.0.0.1:5173')).toBe('http://127.0.0.1:5173');
+		expect(at('[::1]:8787')).toBe('http://[::1]:8787');
+		for (const h of ['evil.com/path', 'user@evil.com', 'a b', '"><x', 'x'.repeat(300), '']) expect(at(h)).toBe('http://localhost:8787');
+		expect(originFor({ headers: { host: 'evil.com' } }, { port: 1, publicUrl: 'https://club.example.com' })).toBe('https://club.example.com');
+	});
+
+	it('limitKey counts IPv6 by /64 and IPv4 by address', () => {
+		expect(limitKey('203.0.113.7')).toBe('203.0.113.7');
+		expect(limitKey('2001:db8:1:2:aaaa::1')).toBe(limitKey('2001:db8:1:2:bbbb:cccc:dddd:eeee'));
+		expect(limitKey('2001:db8:1:2::1')).not.toBe(limitKey('2001:db8:1:3::1'));
+		expect(limitKey('2001:0DB8:0001:0002::')).toBe('2001:db8:1:2::/64');
+	});
+
+	it('RateLimiter.take spends `cost` tokens or none', () => {
+		let now = 0;
+		const l = new RateLimiter({ rpc: { burst: 5, perSec: 1 } }, { now: () => now });
+		expect(l.take('rpc', 'k', 4).ok).toBe(true);
+		const no = l.take('rpc', 'k', 4);
+		expect(no.ok).toBe(false);
+		expect(no.retryAfterSec).toBe(3);
+		expect(l.take('rpc', 'k', 1).ok).toBe(true);
+		now = 5_000;
+		expect(l.take('rpc', 'k', 5).ok).toBe(true);
+	});
+
+	it('the SSE hub drops a client that stopped reading', () => {
+		const hub = new SseHub({ heartbeatMs: 60_000 });
+		const mk = (buffered) => ({ writableEnded: false, destroyed: false, writableLength: buffered, writes: 0, write() { this.writes++; }, destroy() { this.destroyed = true; } });
+		const slow = mk(MAX_BUFFERED_BYTES + 1);
+		const fine = mk(10);
+		hub.clients.add({ res: slow, ip: 'a' });
+		hub.clients.add({ res: fine, ip: 'b' });
+		hub.broadcast('tip', { x: 1 });
+		expect(slow.destroyed).toBe(true);
+		expect(fine.writes).toBe(1);
+		expect(hub.size).toBe(1);
+		hub.close();
+	});
+});
+
+describe('rpc proxy batch cost', () => {
+	let t;
+	beforeAll(async () => {
+		t = await startApp({ configOverrides: { rateLimits: { ...DEFAULT_RATE_LIMITS, rpc: { burst: 5, perSec: 0.01 } } } });
+	});
+	afterAll(() => t.close());
+
+	it('a batch spends one token per call', async () => {
+		const batch = (n) => call(t.base, '/api/solana-rpc', { method: 'POST', body: JSON.stringify(Array.from({ length: n }, (_, i) => ({ jsonrpc: '2.0', id: i, method: 'getBalance', params: ['x'] }))) });
+		expect((await batch(4)).status).toBe(200);
+		const r = await batch(4);
+		expect(r.status).toBe(429);
+		expect(t.rpc.calls.call).toHaveLength(4);
+	});
+});
+
+describe('remote MCP tool calls and rate limits', () => {
+	let t;
+	beforeAll(async () => {
+		t = await startApp({ env: { CLUB_TRUST_PROXY: '1' }, configOverrides: { rateLimits: { ...DEFAULT_RATE_LIMITS, paid: { burst: 1, perSec: 0.01 } } } });
+	});
+	afterAll(() => t.close());
+
+	const tip = (ip) => call(t.base, '/mcp', {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
+		body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'tip_dancer', arguments: { dancer: '1', dance: 'rumba' } } }),
+	});
+
+	it('each caller spends its own bucket through the loopback calls', async () => {
+		expect((await tip('198.51.100.1')).body.result.isError).toBeUndefined();
+		const limited = await tip('198.51.100.1');
+		expect(limited.body.result.isError).toBe(true);
+		expect(limited.body.result.content[0].text).toMatch(/429/);
+		// another caller is not affected by the first one's spending
+		expect((await tip('198.51.100.2')).body.result.isError).toBeUndefined();
+	});
+
+	it('a forged internal header from outside is ignored', async () => {
+		const forged = (ip) => call(t.base, '/api/x402/dance-tip?dancer=1&dance=rumba', { headers: { 'x-club-internal-client': `guess ${ip}`, 'x-forwarded-for': '198.51.100.9' } });
+		expect((await forged('10.1.1.1')).status).toBe(200);
+		expect((await forged('10.1.1.2')).status).toBe(429);
+	});
+
+	it('refuses an oversized JSON-RPC batch', async () => {
+		const many = Array.from({ length: 21 }, (_, i) => ({ jsonrpc: '2.0', id: i, method: 'ping' }));
+		const r = await call(t.base, '/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(many) });
+		expect(r.status).toBe(400);
+		expect(r.body.error.message).toMatch(/at most 20/);
+		const ok = await call(t.base, '/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(many.slice(0, 20)) });
+		expect(ok.body).toHaveLength(20);
+	});
+});
+
+describe('remote MCP without a proxy: callers are told apart by socket address', () => {
+	let t;
+	beforeAll(async () => {
+		t = await startApp({ configOverrides: { rateLimits: { ...DEFAULT_RATE_LIMITS, paid: { burst: 1, perSec: 0.01 } } } });
+	});
+	afterAll(() => t.close());
+
+	// Every 127.x address is local on Linux, so two callers can come from two addresses.
+	const tipFrom = async (localAddress) => {
+		const { request } = await import('node:http');
+		const u = new URL(t.base);
+		const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'tip_dancer', arguments: { dancer: '1', dance: 'rumba' } } });
+		return new Promise((resolve, reject) => {
+			const r = request({ host: u.hostname, port: u.port, path: '/mcp', method: 'POST', localAddress, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } }, (res) => {
+				let text = '';
+				res.on('data', (d) => (text += d));
+				res.on('end', () => resolve(JSON.parse(text)));
+			});
+			r.on('error', reject);
+			r.end(body);
+		});
+	};
+
+	it.skipIf(process.platform !== 'linux')('one caller exhausting its bucket does not rate-limit another', async () => {
+		expect((await tipFrom('127.0.0.2')).result.isError).toBeUndefined();
+		expect((await tipFrom('127.0.0.2')).result.isError).toBe(true);
+		// before, every loopback tool call counted as 127.0.0.1 and this one was limited too
+		expect((await tipFrom('127.0.0.3')).result.isError).toBeUndefined();
 	});
 });
 

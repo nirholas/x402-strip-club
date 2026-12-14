@@ -123,6 +123,24 @@ export async function readJson(req, limit) {
  * read when CLUB_TRUST_PROXY=1; then the right-most hop is the one our proxy
  * appended (left-most entries are whatever the client sent).
  */
+/**
+ * The key per-client limits are counted under. IPv6 hands every subscriber a
+ * /64 (often far more), so per-address limits would be free to evade: an IPv6
+ * address counts by its first four groups. IPv4 counts per address.
+ */
+export function limitKey(ip) {
+	const s = String(ip ?? '');
+	if (!s.includes(':')) return s;
+	const [head, tail = ''] = s.split('::');
+	const left = head ? head.split(':') : [];
+	const right = tail ? tail.split(':') : [];
+	// An embedded IPv4 tail (::ffff:1.2.3.4) takes two groups.
+	const width = (parts) => parts.reduce((n, p) => n + (p.includes('.') ? 2 : 1), 0);
+	const zeros = s.includes('::') ? Array(Math.max(0, 8 - width(left) - width(right))).fill('0') : [];
+	const groups = [...left, ...zeros, ...right].slice(0, 4).map((g) => (g.replace(/^0+(?=.)/, '') || '0').toLowerCase());
+	return `${groups.join(':')}::/64`;
+}
+
 export function clientIp(req, trustProxy) {
 	if (trustProxy) {
 		const xff = String(req.headers['x-forwarded-for'] ?? '');
@@ -135,10 +153,19 @@ export function clientIp(req, trustProxy) {
 	return addr.startsWith('::ffff:') ? addr.slice(7) : addr;
 }
 
-/** Absolute origin for links in 402s and discovery docs. */
+/** A Host header that is a hostname, IPv4 or [IPv6] literal, with an optional port. */
+const HOST_RE = /^(?:(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?|\[[0-9A-Fa-f:.]{2,45}\])(?::\d{1,5})?$/;
+
+/**
+ * Absolute origin for links in 402s and discovery docs. Without
+ * CLUB_PUBLIC_URL it comes from the Host header, which the client controls:
+ * anything that is not a plain host[:port] is replaced, so no markup, paths
+ * or credentials reach a document.
+ */
 export function originFor(req, config) {
 	if (config.publicUrl) return config.publicUrl;
-	const host = String(req.headers.host ?? `localhost:${config.port}`);
+	const raw = String(req.headers.host ?? '');
+	const host = raw.length <= 260 && HOST_RE.test(raw) ? raw : `localhost:${config.port}`;
 	let proto = req.socket?.encrypted ? 'https' : 'http';
 	if (config.trustProxy) {
 		const fwd = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim();

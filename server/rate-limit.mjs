@@ -23,9 +23,10 @@ export class RateLimiter {
 	/**
 	 * @param {string} name bucket name (api, paid, presence, rpc, ...)
 	 * @param {string} key usually the client IP
+	 * @param {number} [cost] tokens this request spends (a batch costs one per call)
 	 * @returns {{ ok: boolean, retryAfterSec: number }}
 	 */
-	take(name, key) {
+	take(name, key, cost = 1) {
 		const limit = this.limits[name];
 		if (!limit) return { ok: true, retryAfterSec: 0 };
 		const id = `${name}\u0000${key}`;
@@ -39,11 +40,11 @@ export class RateLimiter {
 			b.tokens = Math.min(limit.burst, b.tokens + ((now - b.ts) / 1000) * limit.perSec);
 			b.ts = now;
 		}
-		if (b.tokens >= 1) {
-			b.tokens -= 1;
+		if (b.tokens >= cost) {
+			b.tokens -= cost;
 			return { ok: true, retryAfterSec: 0 };
 		}
-		return { ok: false, retryAfterSec: Math.max(1, Math.ceil((1 - b.tokens) / limit.perSec)) };
+		return { ok: false, retryAfterSec: Math.max(1, Math.ceil((Math.min(cost, limit.burst) - b.tokens) / limit.perSec)) };
 	}
 
 	// Drop buckets that have refilled to full: they carry no information. If an

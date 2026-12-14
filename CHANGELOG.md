@@ -25,6 +25,15 @@ All notable changes to this project are documented here. The format follows
 - A transaction that is already on chain but was never settled by this store
   (another instance, or the memory store after a restart) is refused as
   `replayed` instead of delivering a second dance or door pass.
+- Remote MCP (`/mcp`): a JSON-RPC batch holds at most 20 messages and runs 4
+  at a time; each tool call's loopback request is rate-limited as the real
+  caller, not as 127.0.0.1 shared by everyone.
+- Without `CLUB_PUBLIC_URL`, a Host header that is not a plain `host[:port]`
+  is ignored when building URLs, discovery documents send `Vary: Host`, and an
+  MCP endpoint is never answered with another origin's URLs.
+- `/api/solana-rpc` charges one rate-limit token per call in a batch; IPv6
+  clients are rate-limited per /64; a live-stream client that stops reading is
+  dropped instead of buffering without bound.
 - A malformed `CLUB_FEE_PAYER_KEY`, `SOLANA_PRIVATE_KEY` or keypair file is
   reported without echoing any of the key; the RPC URL is logged without its
   API key.

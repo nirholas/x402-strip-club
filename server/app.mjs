@@ -4,7 +4,7 @@
 // connect middleware (pass `next` and anything that is not the API falls
 // through to Vite).
 
-import { randomUUID, createHash, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomUUID, createHash, timingSafeEqual } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ import { PASS_TTL_SEC, normalizeWallet, tierFor } from '../shared/door.js';
 import { STYLES, buildTicket, pickDancer, pickStyle, styleChoreography } from '../shared/styles.js';
 import { isBase58OfLength } from './base58.mjs';
 import { discoveryRoutes } from './discovery.mjs';
-import { CORS_HEADERS, HttpError, PREFLIGHT_HEADERS, clientIp, originFor, readBody, readJson, sendError, sendJson } from './http.mjs';
+import { CORS_HEADERS, HttpError, PREFLIGHT_HEADERS, clientIp, limitKey, originFor, readBody, readJson, sendError, sendJson } from './http.mjs';
 import { silentLogger } from './log.mjs';
 import { Metrics } from './metrics.mjs';
 import { Presence } from './presence.mjs';
@@ -54,6 +54,10 @@ export function tipRow(record) {
 }
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
+
+/** Header the remote MCP endpoint's loopback calls carry: `<process secret> <client ip>`. */
+export const INTERNAL_CLIENT_HEADER = 'x-club-internal-client';
+const isLoopback = (addr) => addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
 
 /**
  * @param {{
@@ -104,6 +108,11 @@ export function createApp({
 	const limiter = new RateLimiter(config.rateLimits);
 	const hub = new SseHub();
 	const staticEnabled = serveStatic ?? existsSync(join(config.staticDir, 'index.html'));
+	// Tool calls on the remote MCP endpoint reach the API over loopback. This
+	// per-process secret lets them carry the real caller's address, so each
+	// caller spends its own rate limit instead of everyone sharing 127.0.0.1's.
+	const internalToken = randomBytes(24).toString('base64url');
+	const internalTokenHash = sha(internalToken);
 	const serveFile = staticEnabled ? createStaticHandler({ root: config.staticDir, logger }) : null;
 	let closed = false;
 
@@ -414,7 +423,7 @@ export function createApp({
 		},
 		'/api/club/tips/stream': {
 			methods: ['GET'],
-			handler: async ({ req, res, ip }) => {
+			handler: async ({ req, res, limitKey: ip }) => {
 				if (!hub.admits(ip)) throw new HttpError(429, 'too_many_streams', 'Too many open live streams from this address.', { 'Retry-After': '10' });
 				hub.open(req, res, ip, [['hello', { ts: Date.now() }], ['presence', { count: presence.count }]]);
 			},
@@ -447,7 +456,7 @@ export function createApp({
 		'/api/club/presence': {
 			methods: ['POST'],
 			bucket: 'presence',
-			handler: async ({ req, res, ip }) => {
+			handler: async ({ req, res, limitKey: ip }) => {
 				const body = await readJson(req, config.bodyLimitBytes);
 				const session = body.session;
 				if (typeof session !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(session)) {
@@ -500,7 +509,8 @@ export function createApp({
 		'/api/solana-rpc': {
 			methods: ['POST'],
 			bucket: 'rpc',
-			handler: async ({ req, res }) => {
+			handler: async (ctx) => {
+				const { req, res } = ctx;
 				const buf = await readBody(req, config.bodyLimitBytes);
 				let parsed;
 				try {
@@ -512,6 +522,9 @@ export function createApp({
 				if (batch && (parsed.length === 0 || parsed.length > RPC_MAX_BATCH)) {
 					return sendJson(req, res, 400, { jsonrpc: '2.0', id: null, error: { code: -32600, message: `A batch holds 1 to ${RPC_MAX_BATCH} calls.` } });
 				}
+				// Each call is an upstream request on the operator's RPC plan: a
+				// batch spends one token per call (the first was taken on entry).
+				if (batch && parsed.length > 1) rateLimit(ctx, 'rpc', parsed.length - 1);
 				const results = await Promise.all((batch ? parsed : [parsed]).map(proxyRpcOne));
 				const down = results.some((r) => r.upstreamDown);
 				for (const r of results) delete r.upstreamDown;
@@ -553,9 +566,10 @@ export function createApp({
 		let h = mcpHandlers.get(baseUrl);
 		if (!h) {
 			// Host headers are client-controlled; keep the per-origin cache small.
-			if (mcpHandlers.size >= 8) return mcpHandlers.values().next().value;
-			h = await mcpModule.createMcpHttpHandler({ config, baseUrl });
-			mcpHandlers.set(baseUrl, h);
+			// Past the cap, build an uncached handler for this origin: handing
+			// out another origin's handler would put its URLs in the answers.
+			h = await mcpModule.createMcpHttpHandler({ config, baseUrl, internalToken });
+			if (mcpHandlers.size < 8) mcpHandlers.set(baseUrl, h);
 		}
 		return h;
 	}
@@ -576,14 +590,16 @@ export function createApp({
 			headers['Content-Type'] = 'text/plain; charset=utf-8';
 		}
 		if (!Object.keys(headers).some((k) => k.toLowerCase() === 'cache-control')) headers['Cache-Control'] = 'public, max-age=300';
+		// Without CLUB_PUBLIC_URL the URLs inside come from the Host header.
+		if (!config.publicUrl) headers.Vary = 'Host';
 		const buf = Buffer.isBuffer(body) ? body : Buffer.from(body);
 		headers['Content-Length'] = buf.length;
 		res.writeHead(status, headers);
 		res.end(req.method === 'HEAD' ? undefined : buf);
 	}
 
-	function rateLimit(ctx, bucket) {
-		const r = limiter.take(bucket, ctx.ip);
+	function rateLimit(ctx, bucket, cost = 1) {
+		const r = limiter.take(bucket, ctx.limitKey, cost);
 		if (!r.ok) throw new HttpError(429, 'rate_limited', 'Too many requests. Slow down.', { 'Retry-After': String(r.retryAfterSec) });
 	}
 
@@ -592,6 +608,18 @@ export function createApp({
 	 * @param {import('node:http').ServerResponse} res
 	 * @param {() => void} [next] connect-style fallthrough (Vite dev server)
 	 */
+	/** The client address; for the MCP endpoint's own loopback calls, the address of the caller behind them. */
+	function callerIp(req) {
+		const claimed = req.headers[INTERNAL_CLIENT_HEADER];
+		if (typeof claimed === 'string' && isLoopback(req.socket?.remoteAddress ?? '')) {
+			const space = claimed.indexOf(' ');
+			const token = space > 0 ? claimed.slice(0, space) : '';
+			const ip = claimed.slice(space + 1).trim();
+			if (ip && ip.length <= 64 && timingSafeEqual(sha(token), internalTokenHash)) return ip;
+		}
+		return clientIp(req, config.trustProxy);
+	}
+
 	async function handle(req, res, next) {
 		let url;
 		try {
@@ -601,7 +629,8 @@ export function createApp({
 		}
 		const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
 		const method = req.method ?? 'GET';
-		const ctx = { req, res, url, ip: clientIp(req, config.trustProxy), baseUrl: originFor(req, config) };
+		const ctx = { req, res, url, ip: callerIp(req), baseUrl: originFor(req, config) };
+		ctx.limitKey = limitKey(ctx.ip);
 		ctx.resourceUrl = `${ctx.baseUrl}${url.pathname}${url.search}`;
 		let label = 'not_found';
 		res.once('finish', () => metrics.inc('http_requests_total', { route: label, status: res.statusCode }));
@@ -636,7 +665,7 @@ export function createApp({
 				const h = await mcpHandlerFor(ctx.baseUrl);
 				if (!h) throw new HttpError(404, 'mcp_unavailable', 'This server was built without the MCP endpoint.');
 				for (const [k, v] of Object.entries(MCP_CORS)) res.setHeader(k, v);
-				return await h(req, res);
+				return await h(req, res, { clientIp: ctx.ip });
 			}
 
 			const discovery = Object.hasOwn(discoveryRoutes, path) ? discoveryRoutes[path] : null;
