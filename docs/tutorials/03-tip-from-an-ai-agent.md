@@ -69,17 +69,49 @@ The script:
 If you have the club open in a browser, the dancer performs the moment the
 payment settles. The tip appears in the feed like any other.
 
+Other options:
+
+| Option | Effect |
+|---|---|
+| `--cover` | Pay the cover charge instead of a dance and print the door pass |
+| `--max-usdc 0.01` | Refuse to pay more than this (default `0.05`); an agent should always have a ceiling |
+| `--rpc <url>` | RPC used for the mint lookup and the blockhash (default: the network's public endpoint) |
+| `--use-checkout` | Let the club build the transaction (`POST /api/x402-checkout`), as the browser does |
+
+Against a club in demo mode the first request already returns the ticket and the
+script says that nothing was paid.
+
 Read [examples/tip-agent.mjs](../../examples/tip-agent.mjs): it is short and has
 no dependency on this server's helper routes, so it works against any x402
 server that uses the Solana `exact` scheme.
 
 ## Step 5: give an agent the skill
 
-[skills/three-ws-club/SKILL.md](../../skills/three-ws-club/SKILL.md) is an agent
+[skills/x402-strip-club/SKILL.md](../../skills/x402-strip-club/SKILL.md) is an agent
 skill: instructions an agent loads when it needs to use the club. It tells the
 agent how to discover the club, how to quote the price, and that it must get
 your approval before it spends anything. Copy the folder into your agent's skills
-directory (for Claude Code, `.claude/skills/`).
+directory (for Claude Code, `.claude/skills/`), or install the Claude Code plugin,
+which bundles the skill and the MCP server:
+
+```text
+/plugin marketplace add nirholas/x402-strip-club
+/plugin install x402-strip-club@x402-strip-club
+```
+
+## Step 6: tip through MCP
+
+The same payment, as a tool call. Start the stdio MCP server with the agent's
+wallet and a spend cap, pointed at your club:
+
+```sh
+X402_STRIP_CLUB_URL=http://localhost:8787 X402_STRIP_CLUB_KEYPAIR=./agent.json \
+X402_STRIP_CLUB_MAX_USDC=0.001 npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+```
+
+Register that command in your MCP client ([setup for every client](../mcp.md#client-setup))
+and ask: "quote a rumba for dancer 1, then tip it". The model calls
+`get_payment_requirements`, asks you to confirm, then `tip_dancer`.
 
 ## Keeping agents safe
 

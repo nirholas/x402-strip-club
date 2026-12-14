@@ -74,7 +74,14 @@ const SLUMP_CLIPS = ['av-chilling', 'lookdown'];
 const STAGGER_CLIPS = ['walk'];
 const TALK_GESTURES = ['shrug', 'nod', 'point'];
 
-const SIGN_TEXT = 'POLE CLUB';
+// The neon over the door reads the club's name (CLUB_NAME), shrunk to fit.
+const SIGN_FALLBACK = 'STRIP CLUB';
+const SIGN_MAX_WIDTH = 940;
+
+function signText() {
+	const name = (typeof window !== 'undefined' && window.CLUB_CONFIG?.name) || SIGN_FALLBACK;
+	return String(name).toUpperCase().slice(0, 28);
+}
 
 // ── Pure layout ──────────────────────────────────────────────────────────────
 
@@ -585,22 +592,29 @@ export class ClubDoorLine {
 		const ctx = cv.getContext('2d');
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
-		ctx.font = "italic 800 150px 'Inter', system-ui, sans-serif";
+		const text = signText();
+		let size = 150;
+		ctx.font = `italic 800 ${size}px 'Inter', system-ui, sans-serif`;
+		const width = ctx.measureText(text).width;
+		if (width > SIGN_MAX_WIDTH) {
+			size = Math.max(56, Math.floor(size * SIGN_MAX_WIDTH / width));
+			ctx.font = `italic 800 ${size}px 'Inter', system-ui, sans-serif`;
+		}
 		ctx.lineJoin = 'round';
 		// Three passes: a wide soft halo, the coloured tube, a hot white core.
 		ctx.shadowColor = '#ff3bd6';
 		ctx.shadowBlur = 46;
 		ctx.strokeStyle = '#ff3bd6';
 		ctx.lineWidth = 14;
-		ctx.strokeText(SIGN_TEXT, 512, 132);
+		ctx.strokeText(text, 512, 132);
 		ctx.shadowBlur = 16;
 		ctx.lineWidth = 7;
 		ctx.strokeStyle = '#ff8ae6';
-		ctx.strokeText(SIGN_TEXT, 512, 132);
+		ctx.strokeText(text, 512, 132);
 		ctx.shadowBlur = 0;
 		ctx.lineWidth = 2.5;
 		ctx.strokeStyle = '#fff4fd';
-		ctx.strokeText(SIGN_TEXT, 512, 132);
+		ctx.strokeText(text, 512, 132);
 
 		const map = new CanvasTexture(cv);
 		map.colorSpace = SRGBColorSpace;

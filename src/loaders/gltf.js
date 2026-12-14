@@ -7,9 +7,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { localUrl } from '../config.js';
 
-const DRACO_PATH = '/three/draco/';
-const BASIS_PATH = '/three/basis/';
+const DRACO_PATH = localUrl('/three/draco/');
+const BASIS_PATH = localUrl('/three/basis/');
 
 const _cache = new WeakMap();
 

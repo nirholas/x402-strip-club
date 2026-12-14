@@ -4,5 +4,5 @@ This project follows the [Contributor Covenant, version 2.1](https://www.contrib
 
 Be respectful, assume good faith, and keep discussion about the work. Harassment
 of any kind is not tolerated. Report problems privately through
-[GitHub security advisories](https://github.com/nirholas/three-ws-club/security/advisories/new)
+[GitHub security advisories](https://github.com/nirholas/x402-strip-club/security/advisories/new)
 or by contacting the maintainer on GitHub; reports are handled confidentially.

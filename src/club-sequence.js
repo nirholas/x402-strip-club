@@ -1,4 +1,4 @@
-// Sequence playback for the Pole Club stage.
+// Sequence playback for the club stage.
 //
 // A dance "ticket" returned by /api/x402/dance-tip carries either a single
 // `clip` (free-floor styles) or a `sequence` array (pole choreography:

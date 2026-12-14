@@ -1,37 +1,73 @@
 {
-	"name": "three-ws-club",
+	"name": "x402-strip-club",
 	"version": "1.0.0",
-	"private": true,
-	"description": "Pole Club: a browser 3D nightclub (three.js) where dancers perform when you tip $0.001 USDC over x402 on Solana. Self-hostable server with demo and real-payment modes.",
+	"description": "Self-hostable 3D nightclub (three.js) where dancers perform when tipped $0.001 USDC over the x402 HTTP payment protocol on Solana. Humans tip with a wallet, AI agents pay the HTTP 402 or use the built-in MCP server. Demo mode needs no wallet.",
 	"keywords": [
-		"three.js",
-		"webgl",
-		"3d",
 		"x402",
+		"x402-protocol",
+		"http-402",
+		"micropayments",
+		"agentic-payments",
+		"ai-agents",
 		"solana",
 		"usdc",
-		"micropayments",
+		"stablecoin",
+		"mcp",
+		"mcp-server",
+		"model-context-protocol",
+		"claude",
+		"llms-txt",
+		"threejs",
+		"webgl",
+		"3d",
 		"nightclub",
-		"dance",
-		"avatars",
-		"glb",
-		"vite",
-		"three-ws"
+		"game",
+		"self-hosted",
+		"payments",
+		"tipping"
 	],
-	"homepage": "https://nirholas.github.io/three-ws-club/",
+	"homepage": "https://nirholas.github.io/x402-strip-club/",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/nirholas/three-ws-club.git"
+		"url": "git+https://github.com/nirholas/x402-strip-club.git"
 	},
-	"bugs": "https://github.com/nirholas/three-ws-club/issues",
-	"author": "nirholas",
+	"bugs": {
+		"url": "https://github.com/nirholas/x402-strip-club/issues"
+	},
+	"author": "nirholas (https://github.com/nirholas)",
 	"license": "Apache-2.0",
 	"type": "module",
+	"mcpName": "io.github.nirholas/x402-strip-club",
+	"bin": {
+		"x402-strip-club": "server/index.mjs",
+		"x402-strip-club-mcp": "bin/mcp.mjs"
+	},
+	"exports": {
+		"./mcp": "./server/mcp/tools.mjs",
+		"./mcp/protocol": "./server/mcp/protocol.mjs",
+		"./mcp/http": "./server/mcp/http.mjs",
+		"./discovery": "./server/discovery.mjs",
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"bin/",
+		"server/",
+		"shared/",
+		"examples/",
+		"skills/",
+		"docs/**/*.md",
+		"scripts/copy-three-decoders.mjs",
+		"llms.txt",
+		"llms-full.txt",
+		"server.json",
+		"CHANGELOG.md",
+		"NOTICE"
+	],
 	"engines": {
 		"node": ">=20"
 	},
 	"scripts": {
-		"postinstall": "node scripts/copy-three-decoders.mjs",
+		"postinstall": "node -e \"import('./scripts/copy-three-decoders.mjs').catch(() => {})\"",
 		"dev": "vite",
 		"build": "vite build",
 		"build:static": "CLUB_STATIC=1 vite build --outDir dist-static --emptyOutDir",
@@ -47,15 +83,14 @@
 		"build:club-venue": "node scripts/build-club-venue.mjs",
 		"build:club-hdri": "node scripts/build-club-hdri.mjs",
 		"build:club-audio": "node scripts/build-club-audio.mjs",
-		"build:club-entrance-venue": "node scripts/build-club-entrance-venue.mjs"
+		"build:club-entrance-venue": "node scripts/build-club-entrance-venue.mjs",
+		"build:llms": "node scripts/build-llms.mjs",
+		"media": "node scripts/render-media.mjs",
+		"mcp": "node bin/mcp.mjs"
 	},
 	"dependencies": {
-		"@pixiv/three-vrm-animation": "^3.6.1",
 		"@solana/spl-token": "^0.4.14",
-		"@solana/web3.js": "^1.98.4",
-		"@wallet-standard/app": "^1.1.0",
-		"postprocessing": "^6.39.5",
-		"three": "^0.187.0"
+		"@solana/web3.js": "^1.98.4"
 	},
 	"optionalDependencies": {
 		"postgres": "^3.4.7"
@@ -64,9 +99,14 @@
 		"@gltf-transform/core": "^4.4.0",
 		"@gltf-transform/extensions": "^4.4.0",
 		"@gltf-transform/functions": "^4.4.0",
+		"@pixiv/three-vrm-animation": "^3.6.1",
+		"@wallet-standard/app": "^1.1.0",
 		"marked": "^15.0.12",
 		"meshoptimizer": "^0.25.0",
 		"playwright": "^1.57.0",
+		"postprocessing": "^6.39.5",
+		"sharp": "^0.35.6",
+		"three": "^0.187.0",
 		"vite": "^8.3.8",
 		"vitest": "^5.1.2"
 	}

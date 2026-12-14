@@ -172,7 +172,7 @@ const OWN_COPY = {
 	hint: {
 		attr: ' data-i18n="common.webgl_unavailable_hint"',
 		english:
-			"This browser or device couldn't start a 3D (WebGL) view. Try reloading, or open three.ws on a device with hardware graphics enabled.",
+			"This browser or device couldn't start a 3D (WebGL) view. Try reloading, or open the club on a device with hardware graphics enabled.",
 	},
 };
 

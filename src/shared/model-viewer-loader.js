@@ -13,6 +13,8 @@
 // Google's own ajax.googleapis.com mirror is not in the chain: it never
 // published 4.4.0, so that rung would only ever 404.
 
+import { assetUrl } from '../config.js';
+
 const VERSION = '4.4.0';
 const SOURCES = [
 	`https://cdn.jsdelivr.net/npm/@google/model-viewer@${VERSION}/dist/model-viewer.min.js`,
@@ -33,13 +35,13 @@ let _defineGuarded = false;
 // when a load starts, so it is set inside define(), before any element upgrades.
 // Same-origin copy, vendored by scripts/vendor-meshopt-decoder.mjs (the same
 // file public/model-viewer-meshopt.js points classic-script pages at).
-const MESHOPT_DECODER_URL = '/vendor/meshopt_decoder.js';
+const MESHOPT_DECODER_URL = assetUrl('/vendor/meshopt_decoder.js');
 // KTX2 (KHR_texture_basisu) needs the Basis transcoder. model-viewer's default
 // is a 2021 gstatic build that calls `new Function`, which our CSP (no
 // 'unsafe-eval') blocks inside the decoder worker: the load then never settles
 // and the viewer sits on its skeleton forever. This same-origin copy of the
 // three.js build has no eval (scripts/vendor-basis-transcoder.mjs).
-const KTX2_TRANSCODER_URL = '/vendor/basis/';
+const KTX2_TRANSCODER_URL = assetUrl('/vendor/basis/');
 
 function registerMeshopt(ctor) {
 	if (!ctor) return;

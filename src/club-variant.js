@@ -54,7 +54,7 @@ const GALLERY = {
 	},
 };
 // The procedural club room (scripts/build-club-venue.mjs, CC0), mounted as the
-// last step of the walk-in so the journey ends in a venue three.ws owns outright.
+// last step of the walk-in so the journey ends in a venue this project owns outright.
 const CLUB_FLOOR = { name: 'Club floor', url: '/club/venue/club-venue.glb', cover: false, door: false };
 
 export const DEFAULT_CLUB_VARIANT = 'club';

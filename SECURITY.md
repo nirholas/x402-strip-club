@@ -1,12 +1,12 @@
 # Security policy
 
-Pole Club moves real money when it runs with `CLUB_PAYMENTS=x402`, so payment
+x402 Strip Club moves real money when it runs with `CLUB_PAYMENTS=x402`, so payment
 verification bugs are treated as security issues.
 
 ## Reporting
 
 Please report vulnerabilities privately through
-[GitHub security advisories](https://github.com/nirholas/three-ws-club/security/advisories/new).
+[GitHub security advisories](https://github.com/nirholas/x402-strip-club/security/advisories/new).
 Do not open a public issue. You should get a reply within a few days.
 
 Useful details: the affected route or file, the configuration you ran

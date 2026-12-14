@@ -42,7 +42,8 @@ Postgres `LISTEN/NOTIFY` delivers each new tip to every instance's viewers.
 
 | Variable | Default | Description |
 |---|---|---|
-| `CLUB_NAME` | `Pole Club` | Name shown in the checkout and discovery documents |
+| `CLUB_NAME` | `x402 Strip Club` | Name shown in the checkout and discovery documents |
+| `CLUB_DANCERS` | `Nyx,Ari,Sable` | Display names of the three dancer slots, comma separated, in slot order. Missing or empty entries keep the default name |
 | `CLUB_ASSET_ORIGIN` | `https://three.ws` | Origin that avatars, animation clips and the avatar directory load from. Must send CORS headers |
 
 ## Admin
@@ -86,3 +87,17 @@ The browser reads its settings from `GET /api/club/config` at startup: payment
 mode, network, prices, dancers and the asset origin. Nothing payment-related is
 baked into the client build, so one build works with any server configuration.
 The static demo build has its own built-in settings and always runs in demo mode.
+
+## MCP client (stdio server)
+
+These configure `x402-strip-club-mcp` (`bin/mcp.mjs`), the MCP server you run next
+to your AI assistant, not the club server. Details in [MCP server](mcp.md).
+
+| Variable | Default | Description |
+|---|---|---|
+| `X402_STRIP_CLUB_URL` | `http://localhost:8787` if a club answers there, else `https://three.ws` | The club to talk to (or `--url`) |
+| `X402_STRIP_CLUB_KEYPAIR` | none | Agent wallet: path to a Solana CLI keypair JSON. Without a key nothing is paid |
+| `SOLANA_PRIVATE_KEY` | none | Alternative: base58 secret key |
+| `X402_STRIP_CLUB_MAX_USDC` | `0.01` | Most it pays in one call |
+| `X402_STRIP_CLUB_SESSION_MAX_USDC` | `0.05` | Most it pays per session |
+| `X402_STRIP_CLUB_RPC_URL` | `SOLANA_RPC_URL`, else public | RPC for the blockhash when paying |

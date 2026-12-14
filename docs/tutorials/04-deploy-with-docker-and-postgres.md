@@ -11,8 +11,8 @@ with Docker Compose, then HTTPS with Caddy.
 ## Step 1: get the code onto the server
 
 ```sh
-git clone https://github.com/nirholas/three-ws-club.git
-cd three-ws-club
+git clone https://github.com/nirholas/x402-strip-club.git
+cd x402-strip-club
 ```
 
 ## Step 2: configure

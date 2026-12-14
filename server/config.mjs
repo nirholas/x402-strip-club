@@ -11,10 +11,15 @@ import { fileURLToPath } from 'node:url';
 
 import { NETWORKS, networkByName, USDC_DECIMALS } from '../shared/networks.js';
 import { toAtomics } from '../shared/money.js';
+import { DANCER_IDS } from '../shared/styles.js';
 import { decodeBase58, encodeBase58, isBase58OfLength } from './base58.mjs';
 import { publicKeyFromSeed } from './x402/ed25519.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+export const DEFAULT_CLUB_NAME = 'x402 Strip Club';
+/** Stage names for dancer slots '1', '2', '3' (override with CLUB_DANCERS). */
+export const DEFAULT_DANCER_NAMES = Object.freeze(['Nyx', 'Ari', 'Sable']);
 const LOG_LEVELS = ['debug', 'info', 'warn', 'error', 'silent'];
 
 export class ConfigError extends Error {
@@ -106,6 +111,27 @@ export function parseFeePayerKey(raw, problems) {
 }
 
 /**
+ * CLUB_DANCERS="Nyx,Ari,Sable": display names for stage slots 1..3, in order.
+ * Fewer names than slots keep the defaults for the rest; an empty entry
+ * ("Nyx,,Sable") keeps that slot's default too.
+ * @returns {Array<{ id: string, name: string }>}
+ */
+export function parseDancers(raw, problems = []) {
+	const names = raw ? raw.split(',').map((s) => s.trim()) : [];
+	if (names.length > DANCER_IDS.length) {
+		problems.push(`CLUB_DANCERS lists ${names.length} names but the stage has ${DANCER_IDS.length} dancer slots`);
+	}
+	return DANCER_IDS.map((id, i) => {
+		const name = names[i] || DEFAULT_DANCER_NAMES[i] || `Dancer ${id}`;
+		if (name.length > 40 || /[\u0000-\u001f\u007f<>]/.test(name)) {
+			problems.push(`CLUB_DANCERS: name ${i + 1} must be at most 40 printable characters without < or >`);
+			return { id, name: DEFAULT_DANCER_NAMES[i] };
+		}
+		return { id, name };
+	});
+}
+
+/**
  * @param {Record<string, string|undefined>} env usually process.env
  * @returns {Readonly<ReturnType<typeof buildConfig>>}
  * @throws {ConfigError}
@@ -172,6 +198,8 @@ function buildConfig(env, problems) {
 	const trustRaw = str(env.CLUB_TRUST_PROXY) || '0';
 	if (!['0', '1', 'true', 'false'].includes(trustRaw.toLowerCase())) problems.push(`CLUB_TRUST_PROXY must be 0 or 1, got "${trustRaw}"`);
 
+	const dancers = parseDancers(str(env.CLUB_DANCERS), problems);
+
 	const adminToken = str(env.CLUB_ADMIN_TOKEN) || null;
 	if (adminToken && adminToken.length < 16) problems.push('CLUB_ADMIN_TOKEN must be at least 16 characters (it guards the ban list)');
 
@@ -192,7 +220,8 @@ function buildConfig(env, problems) {
 		feePayer,
 		databaseUrl,
 		assetOrigin,
-		name: str(env.CLUB_NAME) || 'Pole Club',
+		name: str(env.CLUB_NAME) || DEFAULT_CLUB_NAME,
+		dancers,
 		publicUrl,
 		trustProxy: trustRaw === '1' || trustRaw.toLowerCase() === 'true',
 		adminToken,

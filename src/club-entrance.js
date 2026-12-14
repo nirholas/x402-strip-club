@@ -68,9 +68,10 @@ import { loadEnvironment } from './shared/cinematic-render.js';
 import { resolveClubVariant, listClubEntrances } from './club-variant.js';
 import { createRenderer } from './webgl-support.js';
 import { LENS } from './render/standards.js';
+import { assetUrl, localUrl, mapManifest } from './config.js';
 
-const AVATAR_URL = '/avatars/default.glb';
-const MANIFEST_URL = '/animations/manifest.json';
+const AVATAR_URL = assetUrl('/avatars/default.glb');
+const MANIFEST_URL = assetUrl('/animations/manifest.json');
 const PASS_KEY = 'club:pass:v1';
 
 // Hard cap on background crowd bodies per room. Each member is a full skinned
@@ -88,8 +89,8 @@ const MOVE_CLIPS = new Set(['idle', 'walk']);
 // fetch fail, play('idle') can still lazy-load from here rather than leave the
 // avatar frozen in a bind/T-pose on entry. The url's match the prefetch URLs.
 const MOVE_CLIP_URLS = {
-	idle: '/animations/clips/idle.json',
-	walk: '/animations/clips/walk.json',
+	idle: assetUrl('/animations/clips/idle.json'),
+	walk: assetUrl('/animations/clips/walk.json'),
 };
 // The dance the avatar breaks into the instant the cover charge settles — a
 // twerk on the spot before it walks past the velvet rope. Lazy-loaded from the
@@ -105,12 +106,12 @@ const ADMIT_DANCE_CLIP = 'twerk';
 // a pick never leaves the player frozen in a bind/T-pose mid-walk.
 const BUNDLED_AGENTS = [
 	{ key: 'default', name: 'Aria', url: AVATAR_URL },
-	{ key: 'michelle', name: 'Michelle', url: '/avatars/michelle.glb' },
-	{ key: 'realistic-female', name: 'Realistic', url: '/avatars/realistic-female.glb' },
-	{ key: 'studio', name: 'Studio', url: '/avatars/studio.glb' },
-	{ key: 'mannequin', name: 'Mannequin', url: '/avatars/mannequin.glb' },
+	{ key: 'michelle', name: 'Michelle', url: assetUrl('/avatars/michelle.glb') },
+	{ key: 'realistic-female', name: 'Realistic', url: assetUrl('/avatars/realistic-female.glb') },
+	{ key: 'studio', name: 'Studio', url: assetUrl('/avatars/studio.glb') },
+	{ key: 'mannequin', name: 'Mannequin', url: assetUrl('/avatars/mannequin.glb') },
 ];
-const AGENT_GALLERY_URL = '/api/explore?source=avatar&category=avatar&only3d=1&limit=24';
+const AGENT_GALLERY_URL = assetUrl('/api/explore?source=avatar&category=avatar&only3d=1&limit=24');
 
 const ROOM_HEIGHT = 7.0; // environments normalised to this Y so the avatar reads human
 const AVATAR_HEIGHT = 1.75;
@@ -289,8 +290,11 @@ async function start(canvasEl) {
 	// their longest dimension. The last venue hands off to the strip club stage.
 	// Which places those are depends on the entrance you came in by: /club and
 	// /stripclub share the stage but not the alley (src/club-variant.js).
+	// One entrance in this build; every venue path ships under public/club/ and
+	// resolves against the page base so the club also runs under a sub-path.
 	const variant = resolveClubVariant(window.location.pathname);
-	const SEQUENCE = variant.sequence.slice();
+	const atBase = (v) => (v ? { ...v, url: localUrl(v.url), fallback: atBase(v.fallback) } : v);
+	const SEQUENCE = variant.sequence.map(atBase);
 	setupEntranceSwitch(variant);
 
 	// Land in the alley + the avatar first; prefetch the rest so each place is
@@ -303,9 +307,9 @@ async function start(canvasEl) {
 		loadFirstVenue(),
 		loader.loadAsync(AVATAR_URL, (e) => setLoaderProgress('avatar', e)),
 		loader.loadAsync(BOUNCER_AVATAR_URL).catch((err) => { log.warn('[club-entrance] bouncer load failed', err); return null; }),
-		fetch(MANIFEST_URL, { cache: 'force-cache' }).then((r) => (r.ok ? r.json() : [])).catch(() => []),
-		fetch('/animations/clips/idle.json', { cache: 'force-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
-		fetch('/animations/clips/walk.json', { cache: 'force-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
+		fetch(MANIFEST_URL, { cache: 'force-cache' }).then((r) => (r.ok ? r.json() : [])).then(mapManifest).catch(() => []),
+		fetch(MOVE_CLIP_URLS.idle, { cache: 'force-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
+		fetch(MOVE_CLIP_URLS.walk, { cache: 'force-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null),
 	]);
 	// An entrance whose own alley can't be fetched opens on its fallback alley
 	// instead: the visitor still walks up to a door and pays the cover, rather

@@ -24,12 +24,13 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EXPOSURE, PIXEL_RATIO, cappedPixelRatio } from '../render/standards.js';
+import { assetUrl } from '../config.js';
 
 /** Curated HDRI set, served from our own static assets (CC0, Poly Haven origin). */
 export const HDRI_PRESETS = {
-	studio: '/hdri/studio.hdr',
-	outdoor: '/hdri/outdoor.hdr',
-	sunset: '/hdri/sunset.hdr',
+	studio: assetUrl('/hdri/studio.hdr'),
+	outdoor: assetUrl('/hdri/outdoor.hdr'),
+	sunset: assetUrl('/hdri/sunset.hdr'),
 };
 
 /**
@@ -48,9 +49,9 @@ export const HDRI_PRESETS = {
  * tier choice rather than a replacement.
  */
 export const HDRI_PRESETS_MOBILE = {
-	studio: '/hdri/studio-mobile.hdr',
-	outdoor: '/hdri/outdoor-mobile.hdr',
-	sunset: '/hdri/sunset-mobile.hdr',
+	studio: assetUrl('/hdri/studio-mobile.hdr'),
+	outdoor: assetUrl('/hdri/outdoor-mobile.hdr'),
+	sunset: assetUrl('/hdri/sunset-mobile.hdr'),
 };
 
 /** Render quality tiers a viewer can request. 'mobile' matches the low-end /club profile. */

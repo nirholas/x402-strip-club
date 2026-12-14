@@ -22,8 +22,9 @@
 import { Box3, Group, Quaternion, Raycaster, Vector3 } from 'three';
 import { AnimationManager } from './animation-manager.js';
 import { log } from './shared/log.js';
+import { assetUrl } from './config.js';
 
-export const BOUNCER_AVATAR_URL = '/avatars/realistic-male.glb';
+export const BOUNCER_AVATAR_URL = assetUrl('/avatars/realistic-male.glb');
 
 const BOUNCER_HEIGHT = 1.98; // the player is 1.75; he should loom
 const SUIT_TINT = 0x16161c;  // multiplies the outfit textures down to a black suit
@@ -132,7 +133,7 @@ export class ClubBouncer {
 		this.anim.attach(model, { avatarUrl: BOUNCER_AVATAR_URL });
 		this.drivable = this.anim.supportsCanonicalClips();
 		const defs = (Array.isArray(manifest) ? manifest : []).filter((d) => REACTION_CLIPS.includes(d?.name));
-		this.anim.setAnimationDefs([{ name: CLIP_IDLE, url: '/animations/clips/idle.json', loop: true }, ...defs]);
+		this.anim.setAnimationDefs([{ name: CLIP_IDLE, url: assetUrl('/animations/clips/idle.json'), loop: true }, ...defs]);
 		if (idleClipJson) this.anim.injectClip(CLIP_IDLE, idleClipJson, { loop: true });
 
 		this.headBone = null;

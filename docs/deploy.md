@@ -6,8 +6,8 @@ tips to survive restarts, and point it at your own RPC for real payments.
 ## Docker
 
 ```sh
-docker build -t pole-club .
-docker run -d -p 8787:8787 --env-file .env --name pole-club pole-club
+docker build -t x402-strip-club .
+docker run -d -p 8787:8787 --env-file .env --name x402-strip-club x402-strip-club
 ```
 
 The image runs as an unprivileged user, has a health check on `/api/health` and
@@ -35,7 +35,11 @@ npm run build
 NODE_ENV=production npm start
 ```
 
-A systemd unit is in [deploy/pole-club.service](../deploy/pole-club.service).
+A systemd unit is in [deploy/x402-strip-club.service](../deploy/x402-strip-club.service).
+Or run the package's binary: `npx x402-strip-club` (same as `node server/index.mjs`;
+it reads `.env` from the working directory). The package does not ship the built
+client, so run that way it serves the API, `/mcp` and the discovery documents
+only; build from a clone (or use Docker) for the 3D page.
 
 ## Reverse proxy
 

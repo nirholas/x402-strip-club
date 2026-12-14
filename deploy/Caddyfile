@@ -1,4 +1,4 @@
-# Caddy in front of Pole Club. Caddy obtains the HTTPS certificate itself.
+# Caddy in front of x402 Strip Club. Caddy obtains the HTTPS certificate itself.
 # Run the club with CLUB_TRUST_PROXY=1 and CLUB_PUBLIC_URL=https://club.example.com.
 
 club.example.com {

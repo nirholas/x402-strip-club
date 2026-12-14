@@ -1,0 +1,17 @@
+{
+	"name": "x402 Strip Club",
+	"short_name": "Strip Club",
+	"description": "A browser 3D nightclub: tip a dancer $0.001 in USDC over x402 on Solana and she takes the pole.",
+	"id": "./",
+	"start_url": "./",
+	"scope": "./",
+	"display": "fullscreen",
+	"orientation": "any",
+	"background_color": "#060606",
+	"theme_color": "#060606",
+	"categories": ["games", "entertainment", "music"],
+	"icons": [
+		{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+		{ "src": "favicon.ico", "sizes": "48x48", "type": "image/x-icon" }
+	]
+}

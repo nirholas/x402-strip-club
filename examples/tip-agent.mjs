@@ -1,0 +1,190 @@
+#!/usr/bin/env node
+// Tip a dancer from a script, the way an AI agent pays: ask, read the 402,
+// pay exactly that, ask again with the proof.
+//
+// Usage:
+//   node examples/tip-agent.mjs --url http://localhost:8787 --dancer 1 --dance rumba --dry-run
+//   node examples/tip-agent.mjs --url http://localhost:8787 --keypair ./agent.json --dancer 1 --dance rumba
+//   node examples/tip-agent.mjs --url https://club.example.com --keypair ./agent.json --cover
+//
+// Options:
+//   --url <origin>       the club (default http://localhost:8787)
+//   --dancer <1|2|3>     stage slot (default 1)
+//   --dance <style>      hiphop, rumba, silly, thriller, capoeira, offabean, twerk, spin, climb, combo (default rumba)
+//   --cover              pay the cover charge (/api/x402/club-cover) instead of a dance
+//   --keypair <file>     Solana CLI keypair JSON (a 64-number array) of the paying wallet
+//   --max-usdc <n>       refuse to pay more than this (default 0.05)
+//   --rpc <url>          Solana RPC for the blockhash (default: the network's public RPC)
+//   --use-checkout       let the club build the transaction (POST /api/x402-checkout) instead of building it here
+//   --dry-run            print the price and stop; nothing is signed
+//
+// Without --use-checkout the script needs nothing from the club but the 402,
+// so it works against any x402 v2 server that takes the Solana `exact` scheme.
+// In demo mode the first request already returns the ticket and nothing is paid.
+// See docs/tutorials/03-tip-from-an-ai-agent.md.
+
+import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+
+import {
+	ComputeBudgetProgram,
+	Connection,
+	Keypair,
+	PublicKey,
+	TransactionMessage,
+	VersionedTransaction,
+} from '@solana/web3.js';
+import { createTransferCheckedInstruction, getAssociatedTokenAddressSync } from '@solana/spl-token';
+
+const NETWORKS = {
+	'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp': { name: 'mainnet', rpc: 'https://api.mainnet-beta.solana.com', explorer: (s) => `https://solscan.io/tx/${s}` },
+	'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1': { name: 'devnet', rpc: 'https://api.devnet.solana.com', explorer: (s) => `https://solscan.io/tx/${s}?cluster=devnet` },
+};
+
+const { values: opts } = parseArgs({
+	options: {
+		url: { type: 'string', default: 'http://localhost:8787' },
+		dancer: { type: 'string', default: '1' },
+		dance: { type: 'string', default: 'rumba' },
+		cover: { type: 'boolean', default: false },
+		keypair: { type: 'string' },
+		'max-usdc': { type: 'string', default: '0.05' },
+		rpc: { type: 'string' },
+		'use-checkout': { type: 'boolean', default: false },
+		'dry-run': { type: 'boolean', default: false },
+		help: { type: 'boolean', short: 'h', default: false },
+	},
+});
+
+if (opts.help) {
+	console.log(readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n'));
+	process.exit(0);
+}
+
+const b64json = (value) => Buffer.from(JSON.stringify(value)).toString('base64');
+const unb64json = (value) => JSON.parse(Buffer.from(value, 'base64').toString('utf8'));
+const usdc = (atomics, decimals = 6) => (Number(atomics) / 10 ** decimals).toFixed(decimals).replace(/0+$/, '').replace(/\.$/, '');
+
+function die(message) {
+	console.error(`error: ${message}`);
+	process.exit(1);
+}
+
+async function main() {
+	const origin = opts.url.replace(/\/+$/, '');
+	const resource = opts.cover
+		? `${origin}/api/x402/club-cover`
+		: `${origin}/api/x402/dance-tip?dancer=${encodeURIComponent(opts.dancer)}&dance=${encodeURIComponent(opts.dance)}`;
+
+	// 1. Ask. A free resource (demo mode, free door) answers right away.
+	console.log(`GET ${resource}`);
+	const first = await fetch(resource);
+	if (first.ok) {
+		const body = await first.json();
+		console.log(body.demo ? '\nDemo mode: nothing was paid.' : '\nFree: nothing was paid.');
+		console.log(JSON.stringify(body, null, 2));
+		return;
+	}
+	if (first.status !== 402) die(`expected 402 Payment Required, got ${first.status}: ${await first.text()}`);
+
+	// 2. Read the price.
+	const header = first.headers.get('payment-required');
+	const required = header ? unb64json(header) : await first.json();
+	const accept = required.accepts?.find((a) => a.scheme === 'exact' && NETWORKS[a.network]);
+	if (!accept) die(`no Solana "exact" option in accepts: ${JSON.stringify(required.accepts)}`);
+	const net = NETWORKS[accept.network];
+	const decimals = accept.extra?.decimals ?? 6;
+	console.log(`\n402: ${required.resource?.description ?? resource}`);
+	console.log(`  price     ${usdc(accept.amount, decimals)} ${accept.extra?.name ?? 'tokens'} (${accept.amount} atomics)`);
+	console.log(`  network   ${net.name} (${accept.network})`);
+	console.log(`  pay to    ${accept.payTo}`);
+	console.log(`  asset     ${accept.asset}`);
+	console.log(`  fees      ${accept.extra?.feePayer ? `sponsored by ${accept.extra.feePayer}` : 'paid by you (a few thousand lamports of SOL)'}`);
+	if (opts['dry-run']) return console.log('\n--dry-run: nothing signed.');
+
+	if (Number(accept.amount) / 10 ** decimals > Number(opts['max-usdc'])) {
+		die(`the price is above --max-usdc ${opts['max-usdc']}; refusing to pay`);
+	}
+	if (!opts.keypair) die('--keypair <file> is required to pay (or use --dry-run)');
+	let agent;
+	try {
+		agent = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(opts.keypair, 'utf8'))));
+	} catch (err) {
+		die(`could not read a Solana keypair from ${opts.keypair}: ${err.message}`);
+	}
+	console.log(`  payer     ${agent.publicKey.toBase58()}`);
+
+	// 3. Build and sign the transfer.
+	const xPayment = opts['use-checkout']
+		? await payViaCheckout(origin, accept, agent, resource)
+		: await buildPayment(accept, agent, resource, opts.rpc ?? net.rpc);
+
+	// 4. Ask again with the proof.
+	console.log('\nSending payment...');
+	const paid = await fetch(resource, { headers: { 'PAYMENT-SIGNATURE': xPayment } });
+	const body = await paid.json().catch(() => ({}));
+	if (!paid.ok) die(`payment refused (${paid.status}): ${body.error ?? ''} ${body.message ?? ''}`.trim());
+	const receiptHeader = paid.headers.get('payment-response') ?? paid.headers.get('x-payment-response');
+	const receipt = receiptHeader ? unb64json(receiptHeader) : null;
+	console.log(JSON.stringify(body, null, 2));
+	if (receipt?.transaction) console.log(`\nPaid. Transaction: ${net.explorer(receipt.transaction)}`);
+}
+
+/** Build the x402 `exact` SVM transaction here: compute budget + one TransferChecked. */
+async function buildPayment(accept, agent, resourceUrl, rpcUrl) {
+	const connection = new Connection(rpcUrl, 'confirmed');
+	const mint = new PublicKey(accept.asset);
+	const mintInfo = await connection.getAccountInfo(mint);
+	if (!mintInfo) die(`mint ${accept.asset} not found on ${rpcUrl}`);
+	const tokenProgram = mintInfo.owner; // Token or Token-2022, whichever owns the mint
+	const source = getAssociatedTokenAddressSync(mint, agent.publicKey, false, tokenProgram);
+	const destination = getAssociatedTokenAddressSync(mint, new PublicKey(accept.payTo), true, tokenProgram);
+	const feePayer = accept.extra?.feePayer ? new PublicKey(accept.extra.feePayer) : agent.publicKey;
+	const { blockhash } = await connection.getLatestBlockhash('confirmed');
+	const message = new TransactionMessage({
+		payerKey: feePayer,
+		recentBlockhash: blockhash,
+		instructions: [
+			// Random jitter keeps two identical tips in one blockhash from being
+			// the same transaction (which the chain and the club treat as one payment).
+			ComputeBudgetProgram.setComputeUnitLimit({ units: 20_000 + Math.floor(Math.random() * 10_000) }),
+			ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000 + Math.floor(Math.random() * 1_000) }),
+			createTransferCheckedInstruction(source, mint, destination, agent.publicKey, BigInt(accept.amount), accept.extra?.decimals ?? 6, [], tokenProgram),
+		],
+	}).compileToV0Message();
+	const tx = new VersionedTransaction(message);
+	tx.sign([agent]); // a sponsor's fee-payer slot stays empty; the server co-signs
+	return b64json({
+		x402Version: 2,
+		scheme: 'exact',
+		network: accept.network,
+		resource: { url: resourceUrl },
+		accepted: accept,
+		payload: { transaction: Buffer.from(tx.serialize()).toString('base64') },
+	});
+}
+
+/** Let the club build the transaction (what the browser checkout does). */
+async function payViaCheckout(origin, accept, agent, resourceUrl) {
+	const post = async (action, body) => {
+		const res = await fetch(`${origin}/api/x402-checkout?action=${action}`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(body),
+		});
+		const json = await res.json();
+		if (!res.ok) die(`checkout ${action} failed (${res.status}): ${json.error} ${json.message ?? ''}`);
+		return json;
+	};
+	const prepared = await post('prepare', { accept, buyer: agent.publicKey.toBase58() });
+	const tx = VersionedTransaction.deserialize(Buffer.from(prepared.tx_base64, 'base64'));
+	tx.sign([agent]);
+	const { x_payment } = await post('encode', {
+		accept,
+		signed_tx_base64: Buffer.from(tx.serialize()).toString('base64'),
+		resource_url: resourceUrl,
+	});
+	return x_payment;
+}
+
+main().catch((err) => die(err?.message ?? String(err)));

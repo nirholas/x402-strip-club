@@ -1,4 +1,4 @@
--- Pole Club schema. Idempotent: safe to run on an existing database.
+-- x402 Strip Club schema. Idempotent: safe to run on an existing database.
 -- Applied in a transaction by server/migrate.mjs (do not add begin/commit).
 
 -- Every dance a tip (or a demo tap) bought. Feeds /api/club/tips, the live

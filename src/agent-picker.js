@@ -27,6 +27,7 @@ import { enterStagger } from './ui-juice.js';
 import { onchainBadgeHTML } from './shared/onchain-badge.js';
 
 import { ensureModelViewerOrFallback } from './shared/model-viewer-loader.js';
+import { assetUrl } from './config.js';
 const PAGE_SIZE = 24;
 
 // Shared loader: three CDNs, a per-source timeout and a visible fallback on
@@ -340,7 +341,9 @@ export class AgentPicker {
 		params.set('limit', String(PAGE_SIZE));
 
 		try {
-			const res = await fetch(`/api/agents/public?${params.toString()}`, { credentials: 'include' });
+			// The directory lives on CLUB_ASSET_ORIGIN, which answers with a wildcard
+			// CORS header: a credentialed request would be refused.
+			const res = await fetch(assetUrl(`/api/agents/public?${params.toString()}`), { credentials: 'omit' });
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			const data = await res.json();
 			// A newer request superseded this one (filters changed mid-flight).
@@ -412,7 +415,7 @@ export class AgentPicker {
 		if (filtered) {
 			div.innerHTML = `No agents match these filters.<br>Try a different search or clear the filters.`;
 		} else {
-			div.innerHTML = `No public 3D agents yet.<a class="apk-empty-cta" href="/create">Deploy the first one →</a>`;
+			div.innerHTML = `No public 3D agents yet.<a class="apk-empty-cta" href="${esc(assetUrl('/create'))}" target="_blank" rel="noopener">Deploy the first one →</a>`;
 		}
 		return div;
 	}
@@ -482,7 +485,7 @@ export class AgentPicker {
 		const chats = Number(a.chat_count) || 0;
 		const bits = [];
 		if (chats) bits.push(`${compact.format(chats)} chats`);
-		bits.push(a.is_registered ? 'On-chain agent' : 'three.ws agent');
+		bits.push(a.is_registered ? 'On-chain agent' : 'Gallery agent');
 		this._els.previewSub.textContent = bits.join(' · ');
 
 		// Description
@@ -499,7 +502,8 @@ export class AgentPicker {
 
 		// Profile link
 		this._els.previewProfile.hidden = false;
-		this._els.previewProfile.href = a.home_url || `/agents/${a.id}`;
+		// Profiles live on the asset origin's site, not this club.
+		this._els.previewProfile.href = assetUrl(a.home_url || `/agents/${encodeURIComponent(a.id)}`);
 
 		// CTA
 		this._els.cta.disabled = false;
@@ -552,7 +556,7 @@ export class AgentPicker {
 			avatar_id: a.avatar_id || null,
 		};
 		try {
-			const res = await fetch(`/api/agents/${encodeURIComponent(a.id)}`, { credentials: 'include' });
+			const res = await fetch(assetUrl(`/api/agents/${encodeURIComponent(a.id)}`), { credentials: 'omit' });
 			if (res.ok) {
 				const { agent } = await res.json();
 				resolved = {
@@ -581,7 +585,7 @@ export class AgentPicker {
 		if (modelUrl) {
 			const mv = document.createElement('model-viewer');
 			mv.setAttribute('src', modelUrl);
-			mv.setAttribute('alt', a.name || 'three.ws agent');
+			mv.setAttribute('alt', a.name || 'Gallery agent');
 			mv.setAttribute('camera-controls', '');
 			mv.setAttribute('auto-rotate', '');
 			mv.setAttribute('rotation-per-second', '16deg');

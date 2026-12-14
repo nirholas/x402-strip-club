@@ -13,7 +13,9 @@
 // No third-party libs (Howler/Tone). No setTimeout-faked beats. Real Web
 // Audio API.
 
-const AUDIO_BASE = '/club/audio';
+import { localUrl } from './config.js';
+
+const AUDIO_BASE = localUrl('/club/audio').replace(/\/$/, '');
 // Try .ogg first (smaller, mono-q4); fall back to .mp3 on Safari/older
 // browsers that lack Vorbis support.
 const FORMATS = ['ogg', 'mp3'];

@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1.7
-# Pole Club: one image, the Node server plus the built client.
+# x402 Strip Club: one image, the Node server plus the built client.
 #
-#   docker build -t pole-club .
-#   docker run -p 8787:8787 pole-club                       # demo mode
-#   docker run -p 8787:8787 --env-file .env pole-club       # your config
+#   docker build -t x402-strip-club .
+#   docker run -p 8787:8787 x402-strip-club                       # demo mode
+#   docker run -p 8787:8787 --env-file .env x402-strip-club       # your config
 
 ARG NODE_VERSION=22
 
@@ -29,9 +29,14 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=8787 HOST=0.0.0.0
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
-COPY --chown=node:node package.json llms.txt ./
+# llms*.txt: the agent guides served at /llms.txt and /llms-full.txt (optional files).
+COPY --chown=node:node package.json llms*.txt ./
 COPY --chown=node:node server ./server
 COPY --chown=node:node shared ./shared
+# The stdio MCP server (x402-strip-club-mcp) and the Markdown docs the MCP
+# server exposes as resources (docs/media is excluded by .dockerignore).
+COPY --chown=node:node bin ./bin
+COPY --chown=node:node docs ./docs
 USER node
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

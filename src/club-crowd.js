@@ -33,6 +33,7 @@ import { gltfLoader } from './loaders/gltf.js';
 import { AnimationManager } from './animation-manager.js';
 import { log } from './shared/log.js';
 import { scaleToHeight, groundFeet } from './shared/avatar-fit.js';
+import { assetUrl } from './config.js';
 
 // Clip pools, by mood. Names must exist in /animations/manifest.json; URLs are
 // resolved from the manifest passed to the constructor. A missing clip is just
@@ -48,7 +49,7 @@ const ALL_CROWD_CLIPS = [...new Set([...IDLE_CLIPS, ...DANCE_CLIPS, ...LINEUP_CL
 // Public 3D avatars to pull for the crowd. Larger page than the entrance's agent
 // switcher (limit=24) so a populated room shows real variety; deduped by GLB URL
 // against the bundled rigs.
-const CROWD_GALLERY_URL = '/api/explore?source=avatar&category=avatar&only3d=1&limit=60';
+const CROWD_GALLERY_URL = assetUrl('/api/explore?source=avatar&category=avatar&only3d=1&limit=60');
 
 const MIN_HEIGHT = 1.6;
 const MAX_HEIGHT = 1.82;

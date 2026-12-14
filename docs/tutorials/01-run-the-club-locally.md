@@ -13,8 +13,8 @@ no wallet, no money.
 ## Step 1: get the code
 
 ```sh
-git clone https://github.com/nirholas/three-ws-club.git
-cd three-ws-club
+git clone https://github.com/nirholas/x402-strip-club.git
+cd x402-strip-club
 npm install
 ```
 

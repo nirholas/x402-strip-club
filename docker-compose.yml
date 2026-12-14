@@ -1,4 +1,4 @@
-# Pole Club with Postgres.
+# x402 Strip Club with Postgres.
 #
 #   cp .env.example .env    # edit: CLUB_PAYMENTS, CLUB_PAY_TO, SOLANA_RPC_URL ...
 #   docker compose up -d --build
@@ -7,7 +7,7 @@
 services:
   club:
     build: .
-    image: pole-club:latest
+    image: x402-strip-club:latest
     restart: unless-stopped
     env_file:
       - path: .env

@@ -6,30 +6,37 @@ changes reload instantly.
 
 ## Dancers
 
-The three dancers are defined in `DANCER_META` in [src/club.js](../../src/club.js):
+Stage names are configuration. Set them in order for slots 1, 2 and 3:
 
-```js
-const DANCER_META = [
-	{ name: 'Dylan', bio: 'Neon pink heat. Fast, precise, relentless.', palette: 'pink', avatarId: '25195a2e-…' },
-	{ name: 'Nich', bio: 'Cyan cool. Fluid, hypnotic, in control.', palette: 'cyan', avatar: '/avatars/michelle.glb' },
-	{ name: 'Boss Vernington', bio: 'Amber muscle. Pure power on the pole.', palette: 'amber', avatarId: 'd92b292e-…' },
-];
+```sh
+CLUB_DANCERS="Vega,Ari,Sable" npm start
 ```
 
-Each dancer wears either:
+The server sends them in `/api/club/config`, so the dancer cards, the live feed,
+the leaderboard and the MCP tools all show the same names. Unset, the lineup is
+Nyx, Ari and Sable.
 
-- `avatar`: a GLB path, loaded from `CLUB_ASSET_ORIGIN`, or
+Looks (bio, accent colour and the avatar each dancer wears) live in
+`DANCER_LOOKS` in [src/club-dancers.js](../../src/club-dancers.js):
+
+```js
+export const DANCER_LOOKS = Object.freeze([
+	Object.freeze({ id: '1', name: 'Nyx', bio: 'Neon pink. Fast, precise, all sharp angles.', palette: 'pink', avatar: '/avatars/default.glb' }),
+	Object.freeze({ id: '2', name: 'Ari', bio: 'Cyan cool. Fluid, hypnotic, never rushed.', palette: 'cyan', avatar: '/avatars/michelle.glb' }),
+	Object.freeze({ id: '3', name: 'Sable', bio: 'Amber glow. Slow builds, big finishes.', palette: 'amber', avatar: '/avatars/realistic-female.glb' }),
+]);
+```
+
+The `name` here is only the fallback when the config sets none. Each dancer
+wears either:
+
+- `avatar`: a GLB path, loaded from `CLUB_ASSET_ORIGIN` (or any absolute URL), or
 - `avatarId`: an avatar from the three.ws gallery, resolved through `/api/avatars/<id>`.
 
-To use your own model, put a humanoid GLB on a host with CORS (or in
-`public/club/avatars/` and reference it as `/club/avatars/you.glb`) and set
-`avatar`. The rig is normalised and the clip library is retargeted onto it, so
+To use your own model, put a humanoid GLB on a host with CORS and set `avatar`
+to its URL. The rig is normalised and the clip library is retargeted onto it, so
 Mixamo-style, VRM-style and similar skeletons all dance. If a rig cannot be
-driven, the club falls back to a default dancer instead of showing a T-pose.
-
-Change `name` and `bio` here and the names in the server's dancer list together,
-so the leaderboard shows the same names: see `dancers` in
-[server/config.mjs](../../server/config.mjs).
+driven, the club falls back to the default dancer instead of showing a T-pose.
 
 ## A new routine
 

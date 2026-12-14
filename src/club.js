@@ -1,4 +1,4 @@
-// /club — three.ws Pole Club
+// The club floor: stage, dancers, tips, feed, leaderboard.
 //
 // A dark 3D venue with three pole stages arranged in a half-arc. Each pole has
 // a "Tip $0.001 to dance" button bound to /api/x402/dance-tip via the x402
@@ -65,18 +65,22 @@ import {
 import { log } from './shared/log.js';
 import { emptyStateHTML } from './shared/state-kit.js';
 import { createRenderer } from './webgl-support.js';
+import { apiUrl, assetUrl, getConfig, localUrl, mapManifest, priceLabel } from './config.js';
+import { dancerMeta } from './club-dancers.js';
 
-const AVATAR_URL = '/avatars/default.glb';
-const MANIFEST_URL = '/animations/manifest.json';
-const POLE_GLB_URL = '/club/props/pole.glb';
-const STAGE_GLB_URL = '/club/props/stage.glb';
+// Avatars and clips come from CLUB_ASSET_ORIGIN; the venue, props and audio
+// ship with this client and resolve against the page base (src/config.js).
+const AVATAR_URL = assetUrl('/avatars/default.glb');
+const MANIFEST_URL = assetUrl('/animations/manifest.json');
+const POLE_GLB_URL = localUrl('/club/props/pole.glb');
+const STAGE_GLB_URL = localUrl('/club/props/stage.glb');
 // Authored nightclub interior + equirectangular HDRI for PBR reflections.
 // Both are required — a 404 surfaces an error in the UI; the page does NOT
 // fall back to a procedural scene. See public/club/assets/LICENSES.md for
 // the named-empty contract these files must satisfy (the contract itself
 // lives in src/club-venue.js so it can be unit-tested in isolation).
-const VENUE_GLB_URL = '/club/venue/club-venue.glb';
-const VENUE_HDRI_URL = '/club/venue/club-hdri.hdr';
+const VENUE_GLB_URL = localUrl('/club/venue/club-venue.glb');
+const VENUE_HDRI_URL = localUrl('/club/venue/club-hdri.hdr');
 
 // Clips we actually use — keeps the manifest pre-fetch small. Every name here
 // must exist in /animations/manifest.json (built by `npm run build:animations`);
@@ -92,9 +96,9 @@ const WALK_CLIP = 'av-walk-feminine';
 // tip always yields a real performance (Hard rule 9: ship a working fallback).
 const FALLBACK_CLIP = 'dance';
 
-const TIP_ENDPOINT = '/api/x402/dance-tip';
-const TIPS_HISTORY_URL = '/api/club/tips?limit=20';
-const TIPS_STREAM_URL = '/api/club/tips/stream';
+const TIP_ENDPOINT = apiUrl('/api/x402/dance-tip');
+const TIPS_HISTORY_URL = apiUrl('/api/club/tips?limit=20');
+const TIPS_STREAM_URL = apiUrl('/api/club/tips/stream');
 
 // ── Stage layout ─────────────────────────────────────────────────────────
 // Poles in a half-arc facing the camera (count = POLE_COUNT). Backstage is behind the bar at
@@ -121,10 +125,10 @@ const BILLS_REMOTE_HUMAN = 6;
 // People standing around the stages, per device tier (each is a skinned rig).
 const FLOOR_CROWD = { high: 12, medium: 8, low: 4 };
 const FLOOR_CROWD_RIGS = [
-	{ name: 'Aria', url: '/avatars/default.glb' },
-	{ name: 'Michelle', url: '/avatars/michelle.glb' },
-	{ name: 'Realistic', url: '/avatars/realistic-female.glb' },
-	{ name: 'Studio', url: '/avatars/studio.glb' },
+	{ name: 'Aria', url: assetUrl('/avatars/default.glb') },
+	{ name: 'Michelle', url: assetUrl('/avatars/michelle.glb') },
+	{ name: 'Realistic', url: assetUrl('/avatars/realistic-female.glb') },
+	{ name: 'Studio', url: assetUrl('/avatars/studio.glb') },
 ];
 
 const POLES = Array.from({ length: POLE_COUNT }, (_, i) => {
@@ -162,7 +166,9 @@ if (tipFeedEl) {
 		live: true,
 		icon: '💸',
 		title: 'No tips yet',
-		body: 'Tip a dancer and they take the pole — every tip lands here live, paid on-chain for $0.001. Be the first.',
+		body: getConfig().payments === 'x402'
+			? `Tip a dancer and they take the pole. Every tip lands here live, paid on-chain for ${priceLabel('tip')}. Be the first.`
+			: 'Tip a dancer and they take the pole. Every tip lands here live. Demo mode: tips are free. Be the first.',
 	});
 }
 
@@ -232,7 +238,7 @@ function renderTipRow(rowLike, { live = false, prepend = true } = {}) {
 	const who = payer ? `${payer.slice(0, 4)}...${payer.slice(-4)}` : 'someone';
 	// A platform wallet (x402 ring or roster agent) is labeled as an agent, never
 	// passed off as a person in the room.
-	const agentBadge = rowLike.agent ? '<span class="club-tip-agent" title="Paid by a three.ws platform agent wallet">agent</span>' : '';
+	const agentBadge = rowLike.agent ? '<span class="club-tip-agent" title="Paid by an agent wallet">agent</span>' : '';
 	const safeLabel = String(label).replace(/[<>&]/g, '');
 	const time = formatTimestamp(timestamp);
 	row.innerHTML = `
@@ -518,21 +524,9 @@ document.querySelector('#club-stage')?.setAttribute('data-cam-mode', clubCam.get
 // ── Poles + spotlights ───────────────────────────────────────────────────
 const POLE_COLORS = [0xff3bd6, 0x4ad6ff, 0xff8a3b, 0x9b5dff];
 
-// Dancer registry — display names, bios, accent palette, and the avatar each
-// dancer wears. A local `avatar` path loads that GLB directly; an `avatarId`
-// is resolved through /api/avatars/:id at boot (see resolveDancerAvatarUrl).
-// The three rigs are deliberately DISTINCT and, critically, VERIFIED-DRIVABLE:
-// the club's clip library retargets idle/walk onto them so each dancer idles in
-// her resting stance and her legs actually move when she walks to the pole —
-// never a T-pose. Only swap a rig here for another the clip library can drive
-// (gallery rigs that fail retarget bind in their T-pose). attachAvatar still
-// falls back to the default rig if a rig ever isn't drivable, and each dancer is
-// tinted with her pole's accent color so the three read as a set.
-const DANCER_META = [
-	{ name: 'Dylan', bio: 'Neon pink heat. Fast, precise, relentless.', palette: 'pink', avatarId: '25195a2e-130c-4da5-8cad-8e7490d69b45' },
-	{ name: 'Nich', bio: 'Cyan cool. Fluid, hypnotic, in control.', palette: 'cyan', avatar: '/avatars/michelle.glb' },
-	{ name: 'Boss Vernington', bio: 'Amber muscle. Pure power on the pole.', palette: 'amber', avatarId: 'd92b292e-c2db-40cb-bf88-3e141c6b0057' },
-];
+// Dancer registry: stage names, bios, accent palette and avatar per pole
+// (src/club-dancers.js; names follow CLUB_DANCERS from /api/club/config).
+const DANCER_META = dancerMeta();
 
 // Every dancer is scaled to this standing height (metres) so a mix of
 // differently-authored gallery avatars reads as one lineup.
@@ -1291,7 +1285,7 @@ function stageRemoteTip(row) {
 // Each pole card says how many tips she took in the last 24 hours and splits
 // people from platform agents, read from /api/club/leaderboard (which flags a
 // payer in x402_ring_wallets). The stream bumps the counts live between polls.
-const POLE_STATS_URL = '/api/club/leaderboard?window=day';
+const POLE_STATS_URL = apiUrl('/api/club/leaderboard?window=day');
 const POLE_STATS_REFRESH_MS = 60_000;
 /** @type {Map<string, {people:number, agents:number}>} */
 const poleStats = new Map();
@@ -1519,10 +1513,10 @@ async function loadLocomotionClips(defs, names) {
  * @returns {Promise<string>}
  */
 async function resolveDancerAvatarUrl(meta) {
-	if (meta.avatar) return meta.avatar;
+	if (meta.avatar) return assetUrl(meta.avatar);
 	if (!meta.avatarId) return AVATAR_URL;
 	try {
-		const res = await fetch(`/api/avatars/${encodeURIComponent(meta.avatarId)}`);
+		const res = await fetch(assetUrl(`/api/avatars/${encodeURIComponent(meta.avatarId)}`));
 		if (!res.ok) return AVATAR_URL;
 		const data = await res.json();
 		return data?.avatar?.url || AVATAR_URL;
@@ -1583,7 +1577,7 @@ async function bootstrap() {
 		loadWithProgress(rgbe, VENUE_HDRI_URL, 'Loading lighting…'),
 		fetch(MANIFEST_URL, { cache: 'force-cache' }).then((r) => {
 			if (!r.ok) throw new Error(`HTTP ${r.status} loading animation manifest`);
-			return r.json();
+			return r.json().then(mapManifest);
 		}),
 		loader.loadAsync(POLE_GLB_URL),
 		loader.loadAsync(STAGE_GLB_URL),
@@ -1792,10 +1786,10 @@ window.addEventListener('club:performance-end', () => {
 }
 
 // ── x402 readiness gate ──────────────────────────────────────────────────
-// The x402 widget (public/x402.js) sets window.X402 synchronously when its
-// module finishes evaluating, but module load order and a failed/blocked script
-// mean we can't assume it's there. Poll briefly for window.X402.pay; resolve the
-// moment it appears (typically immediately on the first check).
+// The checkout (src/pay/, installed by src/main.js) sets window.X402 before this
+// module loads, so the first check normally passes. The poll stays as a guard
+// for an embed that loads club.js on its own: wait briefly for window.X402.pay
+// and resolve the moment it appears.
 let _x402PollId = null;
 function whenX402Ready(cb) {
 	if (window.X402?.pay) { cb(); return; }
@@ -1889,8 +1883,8 @@ async function tipDancer({ dancer, dance, button }) {
 		const out = await window.X402.pay({
 			endpoint: url,
 			method: 'GET',
-			merchant: 'three.ws Pole Club',
-			action: `Tip Dancer ${dancer} — ${dance}`,
+			merchant: getConfig().name,
+			action: `Tip ${dancerNameFor(String(dancer))}: ${DANCES.find((d) => d.key === dance)?.label || dance}`,
 			autoConnect: true,
 			// Clear the checkout the instant the tip settles — the dancer takes the
 			// pole right behind it, and a lingering "Done" receipt at the top
@@ -2086,7 +2080,7 @@ function updatePoleCardStatus(poleId, status, { local = false } = {}) {
 		} else {
 			// Never enable ahead of the payment widget.
 			btnEl.disabled = !tipButtonsLive;
-			btnEl.textContent = 'Tip $0.001';
+			btnEl.textContent = `Tip ${priceLabel('tip')}`;
 		}
 	}
 	if (progressEl) {
@@ -2125,16 +2119,16 @@ function flashPoleCard(poleId) {
 // per-pole to localStorage. Any rig the clip library can't retarget falls back
 // to the default in attachAvatar, so a pick never freezes a dancer.
 const BUNDLED_AVATARS = [
-	{ key: 'bundled-michelle',  name: 'Michelle',  url: '/avatars/michelle.glb' },
-	{ key: 'bundled-studio',    name: 'Studio',    url: '/avatars/studio.glb' },
-	{ key: 'bundled-realistic', name: 'Realistic', url: '/avatars/realistic-female.glb' },
-	{ key: 'bundled-mannequin', name: 'Mannequin', url: '/avatars/mannequin.glb' },
+	{ key: 'bundled-michelle',  name: 'Michelle',  url: assetUrl('/avatars/michelle.glb') },
+	{ key: 'bundled-studio',    name: 'Studio',    url: assetUrl('/avatars/studio.glb') },
+	{ key: 'bundled-realistic', name: 'Realistic', url: assetUrl('/avatars/realistic-female.glb') },
+	{ key: 'bundled-mannequin', name: 'Mannequin', url: assetUrl('/avatars/mannequin.glb') },
 	{ key: 'bundled-classic',   name: 'Classic',   url: AVATAR_URL },
 ];
 // Thumbnails shipped for a few bundled rigs; the rest fall back to mono
 // initials in the tile (exactly like /play).
-const LOCAL_THUMBS = { [AVATAR_URL]: '/avatars/thumbs/default.png' };
-const GALLERY_URL = '/api/explore?source=avatar&category=avatar&only3d=1&limit=24';
+const LOCAL_THUMBS = { [AVATAR_URL]: assetUrl('/avatars/thumbs/default.png') };
+const GALLERY_URL = assetUrl('/api/explore?source=avatar&category=avatar&only3d=1&limit=24');
 const POLE_AVATARS_KEY = 'club:poleAvatars';
 
 // key → { key, name, url, thumb, starter }. Insertion order drives tile order.
@@ -2442,8 +2436,8 @@ function renderPoles() {
 					${DANCES.map((d) => `<option value="${d.key}">${d.label}</option>`).join('')}
 				</select>
 			</label>
-			<button type="button" class="club-tip-btn" data-dancer="${pole.id}" aria-label="Tip ${meta.name} $0.001 USDC" disabled aria-disabled="true" title="Connecting payment widget…">
-				Tip $0.001
+			<button type="button" class="club-tip-btn" data-dancer="${pole.id}" aria-label="Tip ${escapeText(meta.name)} ${priceLabel('tip')} USDC" disabled aria-disabled="true" title="Connecting payment widget…">
+				Tip ${priceLabel('tip')}
 			</button>
 		`;
 		polesPanel.appendChild(card);
@@ -2827,7 +2821,7 @@ async function fetchLeaderboard({ force = false } = {}) {
 	const isStale = () => seq !== lbRequestSeq || requested !== lbWindow;
 	lbInflight = true;
 	try {
-		const res = await fetch(`/api/club/leaderboard?window=${encodeURIComponent(requested)}`, {
+		const res = await fetch(apiUrl(`/api/club/leaderboard?window=${encodeURIComponent(requested)}`), {
 			headers: { accept: 'application/json' },
 			cache: 'no-store',
 		});

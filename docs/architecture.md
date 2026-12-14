@@ -44,7 +44,7 @@ order.
 Local assets (venues, props, audio, decoders) are served with the client.
 Avatars and animation clips come from `CLUB_ASSET_ORIGIN`, three.ws by default,
 which serves them with open CORS. `src/config.js` maps both kinds of path, so the
-client also works under a sub-path such as `/three-ws-club/demo/`.
+client also works under a sub-path such as `/x402-strip-club/demo/`.
 
 ### The checkout
 
@@ -89,6 +89,22 @@ same room.
 is pushed to every connection the moment it is recorded. Presence counts come
 from heartbeats every 15 seconds.
 
+### Agents: MCP and discovery
+
+`server/mcp/` is a Model Context Protocol server written without an SDK:
+`tools.mjs` defines the tools and talks to a club over plain HTTP,
+`protocol.mjs` is the JSON-RPC 2.0 dispatcher, and `http.mjs` is the stateless
+Streamable HTTP transport the app mounts at `/mcp`. `bin/mcp.mjs` runs the same
+tools over stdio and is the only place that can pay (from an agent key, within
+spend caps). Inside the server, the tools reach the API over the loopback
+address of the incoming socket, so the `Host` header never decides where the
+server sends requests.
+
+`server/discovery.mjs` builds `/.well-known/x402`, `/openapi.json`, `/llms.txt`,
+`/llms-full.txt`, the MCP server card, the A2A agent card, `security.txt`,
+`robots.txt` and `sitemap.xml` from the live configuration, and the static
+copies the website ships. See [MCP server](mcp.md) and [AI agents](agents.md).
+
 ## Shared code
 
 `shared/` holds code used by both the server and the browser: the routines
@@ -101,4 +117,9 @@ from heartbeats every 15 seconds.
 `npm run build:static` builds with `CLUB_STATIC=1`. `src/static-api/` then
 intercepts `fetch` and `EventSource` for `/api/*` and answers from the browser
 using `shared/`. Tabs on the same origin share one room through
-`BroadcastChannel`, and tips persist in `localStorage`.
+`BroadcastChannel('x402-strip-club')`, and tips persist in `localStorage`.
+
+## Lite mode
+
+Devices without WebGL 2 get `src/club-lite.js`, a 2D version of the club that
+uses the same API, checkout and live feed. Add `?lite` to any URL to force it.

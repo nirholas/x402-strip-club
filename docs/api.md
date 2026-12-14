@@ -75,6 +75,8 @@ Pays the cover and returns a door pass.
 ```
 
 `tier` is `newcomer`, `regular`, `vip` or `banned`. A free door adds `free: true`.
+A banned wallet gets `admitted: false` and `transaction: null`: the bouncer checks
+the ban list before settling, so a banned wallet is never charged.
 
 ## Checkout helpers
 
@@ -88,22 +90,32 @@ Body: `{ "accept": <one entry of accepts>, "buyer": "<wallet address>" }`
 Returns an unsigned transaction for the buyer's wallet to sign:
 
 ```json
-{ "tx_base64": "…", "self_pay": true, "blockhash": "…", "lastValidBlockHeight": 123456 }
+{ "tx_base64": "…", "self_pay": true, "fee_payer": "<address>", "network": "solana:…", "blockhash": "…", "lastValidBlockHeight": 123456 }
 ```
+
+`accept` must be one of the club's current accepts (`400 invalid_accept`
+otherwise), so the route cannot be used to build arbitrary transactions. Each
+call returns a unique transaction (the compute budget is jittered), so two
+identical tips in the same second are two payments, not one. In demo mode the
+route answers `409 payments_disabled`.
 
 ### `POST /api/x402-checkout?action=encode`
 
 Body: `{ "accept": …, "signed_tx_base64": "…", "resource_url": "…" }`
 
 Returns `{ "x_payment": "<base64 PaymentPayload>" }`, the value for the
-`PAYMENT-SIGNATURE` header.
+`PAYMENT-SIGNATURE` header. The signed transaction is verified first, so a wrong
+signature or a modified transfer fails here with the same reason codes as the
+paid route (`bad_signature`, `wrong_amount`, ...) and status `400`.
 
 ### `POST /api/solana-rpc`
 
 A JSON-RPC proxy to the server's RPC, limited to the read methods the checkout
 needs (`getLatestBlockhash`, `getBalance`, `getTokenAccountBalance`,
 `getTokenAccountsByOwner`, `getAccountInfo`, `getSignatureStatuses`,
-`getMinimumBalanceForRentExemption`) and rate limited.
+`getMinimumBalanceForRentExemption`) and rate limited. Batches of up to 10
+calls are accepted. Other methods get JSON-RPC error `-32601`; an unreachable
+upstream RPC answers `502`.
 
 ## The room
 
@@ -113,7 +125,7 @@ What the browser needs to render prices and take payments:
 
 ```json
 {
-  "name": "Pole Club",
+  "name": "x402 Strip Club",
   "payments": "x402",
   "network": "devnet",
   "caip2": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
@@ -122,7 +134,7 @@ What the browser needs to render prices and take payments:
   "decimals": 6,
   "prices": { "tip": "1000", "cover": "10000" },
   "feeSponsored": false,
-  "dancers": [{ "id": "1", "name": "Dylan" }, { "id": "2", "name": "Nich" }, { "id": "3", "name": "Boss Vernington" }],
+  "dancers": [{ "id": "1", "name": "Nyx" }, { "id": "2", "name": "Ari" }, { "id": "3", "name": "Sable" }],
   "styles": [{ "key": "twerk", "label": "Pole Twerk", "durationSec": 12, "track": "pole", "pole": true }],
   "assetOrigin": "https://three.ws",
   "rpcProxy": "/api/solana-rpc",
@@ -160,7 +172,7 @@ Query: `window` = `hour`, `day`, `week` or `all` (default `all`). One row per
 dancer, highest total first.
 
 ```json
-{ "window": "day", "rows": [{ "dancer": "2", "display_name": "Nich", "total_atomics": "5000", "tip_count": 5, "agent_tip_count": 0, "unpaid_atomics": "0" }] }
+{ "window": "day", "rows": [{ "dancer": "2", "display_name": "Ari", "total_atomics": "5000", "tip_count": 5, "agent_tip_count": 0, "unpaid_atomics": "0" }] }
 ```
 
 ### `POST /api/club/presence`

@@ -11,12 +11,13 @@
 //
 // A paid wallet's pass is cached locally for its lifetime, so a reload within
 // the night re-enters without paying again (the cover endpoint mirrors this
-// with a SIWX free-re-entry grant for the same wallet).
+// for the pass lifetime it returns).
 
 import { log } from './shared/log.js';
 import { isExpressEntry } from './shared/club-express.js';
+import { apiUrl, coverIsFree, getConfig, priceLabel } from './config.js';
 
-const COVER_ENDPOINT = '/api/x402/club-cover';
+const COVER_ENDPOINT = apiUrl('/api/x402/club-cover');
 const PASS_KEY = 'club:pass:v1';
 
 // Hard client-side ceiling on a cached pass, independent of the server's
@@ -49,6 +50,7 @@ function initDoor(root) {
 	const msgEl = root.querySelector('#club-door-msg');
 	const tierEl = root.querySelector('#club-door-tier');
 	const backBtn = root.querySelector('#club-door-back');
+	applyCoverPrice(root, payBtn);
 
 	// Already paid cover tonight? Drop the rope immediately — no double charge.
 	const cached = readPass();
@@ -109,7 +111,7 @@ async function payCover(root, { payBtn, msgEl, tierEl }) {
 		const out = await window.X402.pay({
 			endpoint: COVER_ENDPOINT,
 			method: 'GET',
-			merchant: 'three.ws Pole Club',
+			merchant: getConfig().name,
 			action: 'Cover charge — enter the club',
 			// Skip the checkout's wallet-picker when one wallet is detected — the
 			// SIWX free-re-entry choice and the install/pick cases still surface.
@@ -153,6 +155,32 @@ async function payCover(root, { payBtn, msgEl, tierEl }) {
 	} finally {
 		payBtn.disabled = false;
 		payBtn.textContent = originalLabel;
+	}
+}
+
+// The door card's copy follows the configured cover (CLUB_COVER_PRICE) and
+// payment mode, so a free door or a demo night never claims to charge USDC.
+function applyCoverPrice(root, payBtn) {
+	const cfg = getConfig();
+	const copy = root.querySelector('.club-door-copy');
+	const fine = root.querySelector('.club-door-fine');
+	if (coverIsFree()) {
+		if (payBtn) payBtn.textContent = 'Walk in · no cover tonight';
+		if (copy) copy.textContent = 'No cover tonight. Step up and the bouncer waves you through the rope.';
+		if (fine) fine.textContent = 'Tips are still paid per dance inside.';
+		return;
+	}
+	const price = priceLabel('cover');
+	if (payBtn) payBtn.textContent = `Pay cover · ${price} to enter`;
+	if (copy) {
+		copy.textContent = cfg.payments === 'x402'
+			? `There's a cover tonight: ${price} USDC. Pay it from your Solana wallet and the rope drops.`
+			: `There's a cover tonight: ${price} USDC. This club runs in demo mode, so no real money moves.`;
+	}
+	if (fine) {
+		fine.textContent = cfg.payments === 'x402'
+			? 'Settled on-chain via x402 on Solana. One cover gets you in for the night.'
+			: 'Demo mode: the x402 flow is simulated. One cover gets you in for the night.';
 	}
 }
 

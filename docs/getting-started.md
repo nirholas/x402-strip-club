@@ -11,8 +11,8 @@ no wallet is needed.
 ## Install and run
 
 ```sh
-git clone https://github.com/nirholas/three-ws-club.git
-cd three-ws-club
+git clone https://github.com/nirholas/x402-strip-club.git
+cd x402-strip-club
 npm install
 npm run dev
 ```
@@ -27,6 +27,8 @@ backstage and performs, and the tip shows up in the live feed and on the
 leaderboard.
 
 To skip the alley and the door, open <http://localhost:5173/?express>.
+Devices without WebGL 2 get a 2D version of the club automatically; add `?lite`
+to the URL to try it.
 
 ## Production build
 
@@ -48,6 +50,18 @@ npm run build:static
 This writes `dist-static/`, a version of the club with the API built into the
 page. It runs on any static host, under any path, with simulated tips. Open it in
 two tabs and a tip in one plays in the other.
+
+## Connect an AI assistant
+
+Every club serves an MCP endpoint at `/mcp`, and the stdio server works with any
+MCP client:
+
+```sh
+claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=http://localhost:8787 -- node bin/mcp.mjs
+```
+
+Then ask "who is on the leaderboard?" or "tip Ari for a rumba". Setup for other
+clients: [MCP server](mcp.md).
 
 ## Next steps
 

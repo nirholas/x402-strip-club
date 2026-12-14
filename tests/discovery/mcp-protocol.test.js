@@ -1,0 +1,256 @@
+// MCP protocol round trips against a fake club: negotiation, listing, calling,
+// resources, prompts, errors and batches.
+
+import { describe, it, expect } from 'vitest';
+
+import { createMcpServer, LATEST_PROTOCOL_VERSION, validateArgs } from '../../server/mcp/protocol.mjs';
+import { createClubClient, createSpendLedger, pickAccept, TOOL_NAMES } from '../../server/mcp/tools.mjs';
+import { fakeClubFetch, PAY_TO } from './_fake-club.js';
+
+function server({ mode = 'three.ws', calls = [], ...rest } = {}) {
+	const client = createClubClient({ baseUrl: 'https://club.test', fetch: fakeClubFetch({ mode, calls }) });
+	return createMcpServer({ clientFor: () => client, ...rest });
+}
+
+const req = (id, method, params) => ({ jsonrpc: '2.0', id, method, ...(params ? { params } : {}) });
+const call = (s, name, args = {}, id = 9) => s.handle(req(id, 'tools/call', { name, arguments: args }));
+
+describe('initialize', () => {
+	it('echoes a supported protocol version', async () => {
+		for (const v of ['2025-06-18', '2025-03-26', '2024-11-05', '2025-11-25']) {
+			const r = await server().handle(req(1, 'initialize', { protocolVersion: v, capabilities: {}, clientInfo: { name: 't', version: '1' } }));
+			expect(r.result.protocolVersion).toBe(v);
+		}
+	});
+
+	it('answers its latest version for an unknown one, with serverInfo and instructions', async () => {
+		const r = await server().handle(req(1, 'initialize', { protocolVersion: '1999-01-01' }));
+		expect(r.jsonrpc).toBe('2.0');
+		expect(r.id).toBe(1);
+		expect(r.result.protocolVersion).toBe(LATEST_PROTOCOL_VERSION);
+		expect(r.result.serverInfo.name).toBe('x402-strip-club');
+		expect(r.result.serverInfo.version).toMatch(/^\d+\.\d+\.\d+/);
+		expect(r.result.capabilities.tools).toBeTruthy();
+		expect(r.result.capabilities.resources).toBeTruthy();
+		expect(r.result.capabilities.prompts).toBeTruthy();
+		expect(r.result.instructions).toMatch(/approval/);
+	});
+
+	it('ignores notifications and answers ping', async () => {
+		const s = server();
+		expect(await s.handle({ jsonrpc: '2.0', method: 'notifications/initialized' })).toBeNull();
+		expect(await s.handle(req(2, 'ping'))).toEqual({ jsonrpc: '2.0', id: 2, result: {} });
+	});
+});
+
+describe('tools/list', () => {
+	it('lists the eight tools with schemas and annotations', async () => {
+		const s = server();
+		await s.handle(req(1, 'initialize', { protocolVersion: '2025-06-18' }));
+		const { result } = await s.handle(req(2, 'tools/list'));
+		expect(result.tools.map((t) => t.name)).toEqual(TOOL_NAMES);
+		expect(TOOL_NAMES).toEqual(['club_info', 'list_dancers', 'list_dances', 'recent_tips', 'leaderboard', 'get_payment_requirements', 'tip_dancer', 'pay_cover']);
+		for (const t of result.tools) {
+			expect(t.description.length).toBeGreaterThan(60);
+			expect(t.inputSchema.type).toBe('object');
+			expect(t.title).toBeTruthy();
+			expect(typeof t.annotations.readOnlyHint).toBe('boolean');
+			expect(t.annotations.openWorldHint).toBe(true);
+			expect(t).not.toHaveProperty('handler');
+		}
+		const tip = result.tools.find((t) => t.name === 'tip_dancer');
+		expect(tip.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+		expect(tip.inputSchema.required).toEqual(['dancer', 'dance']);
+		expect(result.tools.find((t) => t.name === 'leaderboard').outputSchema).toBeTruthy();
+	});
+
+	it('drops title and outputSchema for 2025-03-26 clients', async () => {
+		const s = server();
+		await s.handle(req(1, 'initialize', { protocolVersion: '2025-03-26' }));
+		const { result } = await s.handle(req(2, 'tools/list'));
+		for (const t of result.tools) {
+			expect(t).not.toHaveProperty('outputSchema');
+			expect(t).not.toHaveProperty('title');
+		}
+		const r = await call(s, 'leaderboard', { window: 'day' });
+		expect(r.result).not.toHaveProperty('structuredContent');
+		expect(r.result.content[0].text).toMatch(/Nyx/);
+	});
+});
+
+describe('tools/call', () => {
+	it('recent_tips returns text and structured content', async () => {
+		const calls = [];
+		const r = await call(server({ calls }), 'recent_tips', { limit: 1 });
+		expect(r.result.isError).toBeUndefined();
+		expect(r.result.content[0].type).toBe('text');
+		expect(r.result.structuredContent.tips).toHaveLength(1);
+		expect(r.result.structuredContent.tips[0]).toMatchObject({ dancer: '2', amountUsdc: '0.001', agent: true });
+		expect(calls).toContain('GET /api/club/tips?limit=1');
+	});
+
+	it('leaderboard ranks rows and converts atomics', async () => {
+		const r = await call(server(), 'leaderboard', { window: 'week' });
+		expect(r.result.structuredContent.window).toBe('week');
+		expect(r.result.structuredContent.rows[0]).toMatchObject({ rank: 1, name: 'Nyx', totalUsdc: '0.005', tips: 5, agentTips: 4 });
+	});
+
+	it('club_info falls back to probing the 402 when /api/club/config is absent (three.ws)', async () => {
+		const r = await call(server(), 'club_info');
+		const d = r.result.structuredContent;
+		expect(d.source).toBe('probe');
+		expect(d.payments).toBe('x402');
+		expect(d.network).toBe('mainnet');
+		expect(d.payTo).toBe(PAY_TO);
+		expect(d.prices.tip).toEqual({ atomics: '1000', usdc: '0.001' });
+		expect(d.dancers.map((x) => x.name)).toEqual(['Nyx', 'Ari', 'Vesper']);
+		expect(d.links.watch).toBe('https://club.test/');
+	});
+
+	it('club_info and list_dancers read /api/club/config when present', async () => {
+		const s = server({ mode: 'x402' });
+		const info = (await call(s, 'club_info')).result.structuredContent;
+		expect(info).toMatchObject({ source: 'config', name: 'Test Club', payments: 'x402', network: 'mainnet', canPay: false });
+		expect(info.prices.cover.usdc).toBe('0.01');
+		const dancers = (await call(s, 'list_dancers')).result.structuredContent;
+		expect(dancers).toEqual({ dancers: [{ id: '1', name: 'Nyx' }, { id: '2', name: 'Ari' }, { id: '3', name: 'Sable' }], source: 'config' });
+		const dances = (await call(s, 'list_dances')).result.structuredContent.dances;
+		expect(dances.find((d) => d.key === 'twerk')).toMatchObject({ pole: true, kind: 'pole' });
+	});
+
+	it('get_payment_requirements decodes the 402 and picks the USDC accept', async () => {
+		const r = await call(server(), 'get_payment_requirements', { dancer: '2', dance: 'spin' });
+		const d = r.result.structuredContent;
+		expect(d.free).toBe(false);
+		expect(d.resourceUrl).toBe('https://club.test/api/x402/dance-tip?dancer=2&dance=spin');
+		expect(d.price).toMatchObject({ amountUsdc: '0.001', networkName: 'mainnet', payTo: PAY_TO, assetName: 'USDC', buyerPaysFee: true });
+		expect(d.paymentRequired.x402Version).toBe(2);
+	});
+
+	it('get_payment_requirements never fires the paid route in demo mode', async () => {
+		const calls = [];
+		const r = await call(server({ mode: 'demo', calls }), 'get_payment_requirements', { kind: 'tip', dancer: '1', dance: 'rumba' });
+		expect(r.result.structuredContent).toMatchObject({ free: true, mode: 'demo' });
+		expect(calls.some((c) => c.includes('/api/x402/'))).toBe(false);
+	});
+
+	it('tip_dancer books for free in demo mode', async () => {
+		const r = await call(server({ mode: 'demo' }), 'tip_dancer', { dancer: '1', dance: 'rumba' });
+		expect(r.result.isError).toBeUndefined();
+		expect(r.result.structuredContent).toMatchObject({ ok: true, paid: false, mode: 'demo' });
+		expect(r.result.structuredContent.result.demo).toBe(true);
+	});
+
+	it('tip_dancer without a payer returns the requirements and pays nothing', async () => {
+		const r = await call(server({ remote: true }), 'tip_dancer', { dancer: '1', dance: 'rumba' });
+		const d = r.result.structuredContent;
+		expect(d).toMatchObject({ ok: false, paid: false, status: 'payment_required' });
+		expect(d.accept.asset).toBe('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+		expect(d.instructions).toMatch(/PAYMENT-SIGNATURE/);
+		expect(r.result.content[0].text).toMatch(/never holds keys/);
+	});
+
+	it('tip_dancer refuses a price above the cap before building anything', async () => {
+		let built = false;
+		const s = server({
+			payer: { publicKey: 'Agent111', secretKey: new Uint8Array(64) },
+			spend: createSpendLedger({ maxUsdc: '0.0005' }),
+			buildPayment: async () => {
+				built = true;
+				return 'x';
+			},
+		});
+		const r = await call(s, 'tip_dancer', { dancer: '1', dance: 'rumba' });
+		expect(r.result.isError).toBe(true);
+		expect(r.result.structuredContent.error).toBe('spend_cap');
+		expect(built).toBe(false);
+	});
+
+	it('rejects invalid arguments as a tool error and unknown tools as a protocol error', async () => {
+		const s = server();
+		const bad = await call(s, 'tip_dancer', { dancer: '1', dance: 'tango' });
+		expect(bad.result.isError).toBe(true);
+		expect(bad.result.content[0].text).toMatch(/dance/);
+		const missing = await call(s, 'tip_dancer', {});
+		expect(missing.result.isError).toBe(true);
+		const unknown = await call(s, 'nope');
+		expect(unknown.error.code).toBe(-32602);
+	});
+
+	it('reports an unreachable club as a tool error, not a crash', async () => {
+		const client = createClubClient({ baseUrl: 'https://down.test', fetch: async () => { throw new Error('ECONNREFUSED'); } });
+		const s = createMcpServer({ clientFor: () => client });
+		const r = await call(s, 'recent_tips');
+		expect(r.result.isError).toBe(true);
+		expect(r.result.content[0].text).toMatch(/Could not reach the club/);
+	});
+});
+
+describe('resources and prompts', () => {
+	it('lists and reads llms.txt', async () => {
+		const s = server();
+		const list = await s.handle(req(1, 'resources/list'));
+		const uris = list.result.resources.map((r) => r.uri);
+		expect(uris).toContain('x402-strip-club://docs/llms.txt');
+		expect(uris).toContain('x402-strip-club://docs/api.md');
+		const read = await s.handle(req(2, 'resources/read', { uri: 'x402-strip-club://docs/llms.txt' }));
+		expect(read.result.contents[0].text).toMatch(/^# x402 Strip Club/);
+		const missing = await s.handle(req(3, 'resources/read', { uri: 'x402-strip-club://nope' }));
+		expect(missing.error.code).toBe(-32002);
+	});
+
+	it('reads live club info as a resource', async () => {
+		const read = await server({ mode: 'demo' }).handle(req(1, 'resources/read', { uri: 'x402-strip-club://club/info' }));
+		expect(JSON.parse(read.result.contents[0].text)).toMatchObject({ payments: 'demo' });
+	});
+
+	it('lists and renders prompts', async () => {
+		const s = server();
+		const list = await s.handle(req(1, 'prompts/list'));
+		expect(list.result.prompts.map((p) => p.name)).toEqual(['tip-a-dancer', 'club-report']);
+		const got = await s.handle(req(2, 'prompts/get', { name: 'tip-a-dancer', arguments: { dancer: 'Ari', dance: 'spin' } }));
+		expect(got.result.messages[0].role).toBe('user');
+		expect(got.result.messages[0].content.text).toMatch(/Ari/);
+		expect(got.result.messages[0].content.text).toMatch(/confirm/);
+	});
+});
+
+describe('JSON-RPC edges', () => {
+	it('answers unknown methods and invalid requests', async () => {
+		const s = server();
+		expect((await s.handle(req(1, 'nope/nope'))).error.code).toBe(-32601);
+		expect((await s.handle({ id: 1, method: 'ping' })).error.code).toBe(-32600);
+	});
+
+	it('handles batches, dropping notifications', async () => {
+		const out = await server().handleAny([req(1, 'ping'), { jsonrpc: '2.0', method: 'notifications/initialized' }, req(2, 'tools/list')]);
+		expect(out.map((r) => r.id)).toEqual([1, 2]);
+		expect(await server().handleAny([{ jsonrpc: '2.0', method: 'notifications/initialized' }])).toBeNull();
+	});
+});
+
+describe('helpers', () => {
+	it('pickAccept prefers the network USDC mint', () => {
+		expect(pickAccept({ accepts: [{ scheme: 'exact', network: 'eip155:8453', asset: '0x', amount: '1' }] })).toBeNull();
+		expect(pickAccept({ accepts: [{ scheme: 'exact', network: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1', asset: '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU', amount: '1000' }] }).amount).toBe('1000');
+	});
+
+	it('spend ledger enforces per-call and per-session caps', () => {
+		const l = createSpendLedger({ maxUsdc: '0.002', sessionMaxUsdc: '0.003' });
+		l.reserve('1000').commit();
+		l.reserve('2000').commit();
+		expect(() => l.reserve('1000')).toThrow(/session/);
+		const l2 = createSpendLedger({ maxUsdc: '0.002', sessionMaxUsdc: '1' });
+		expect(() => l2.reserve('3000')).toThrow(/per-call/);
+		const h = l2.reserve('2000');
+		h.release();
+		expect(l2.spentAtomics).toBe(0n);
+	});
+
+	it('validateArgs covers types, enums, bounds and unknown keys', () => {
+		const schema = { type: 'object', properties: { n: { type: 'integer', minimum: 1, maximum: 5 }, w: { type: 'string', enum: ['a'] } }, required: ['w'], additionalProperties: false };
+		expect(validateArgs(schema, { w: 'a', n: 3 })).toEqual([]);
+		expect(validateArgs(schema, { n: 9, w: 'b', x: 1 }).length).toBe(3);
+		expect(validateArgs(schema, {})).toEqual(['missing required argument "w"']);
+	});
+});

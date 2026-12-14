@@ -1,6 +1,6 @@
 # Payments with x402
 
-Pole Club sells two things: a cover charge at the door and a dance. Both are
+x402 Strip Club sells two things: a cover charge at the door and a dance. Both are
 [x402](https://x402.org) resources. x402 brings back HTTP status `402 Payment
 Required`: a client asks for a resource, the server answers with a price, the
 client pays and asks again with proof of payment.
@@ -45,7 +45,7 @@ JSON. The body carries the same JSON.
 {
   "x402Version": 2,
   "error": "payment_required",
-  "resource": { "url": "https://club.example.com/api/x402/dance-tip?dancer=1&dance=rumba", "mimeType": "application/json" },
+  "resource": { "url": "https://club.example.com/api/x402/dance-tip?dancer=1&dance=rumba", "description": "…", "mimeType": "application/json" },
   "accepts": [{
     "scheme": "exact",
     "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
@@ -82,6 +82,11 @@ The browser checkout asks the server to build the transaction
 in a payment payload (`action=encode`). Agents can build it themselves; see
 [examples/tip-agent.mjs](../examples/tip-agent.mjs).
 
+Two transactions with identical bytes are the same payment, on chain and to the
+club's replay guard. A client that may pay the same price twice within one
+blockhash (about a minute) should vary something, for example the compute unit
+limit or price; the checkout and the example agent add a small random jitter.
+
 The buyer then repeats the request with header
 `PAYMENT-SIGNATURE: base64(PaymentPayload)` (the legacy `X-PAYMENT` header is
 also accepted):
@@ -101,14 +106,17 @@ also accepted):
 
 Before anything touches the network, the server checks the transaction offline:
 
-- It decodes as a Solana transaction and every instruction is allowed: compute
-  budget, at most one idempotent creation of the recipient's token account, and
-  exactly one `TransferChecked`.
+- It decodes as a Solana transaction (legacy or v0, without address lookup
+  tables) and every instruction is allowed: `setComputeUnitLimit` and
+  `setComputeUnitPrice` at most once each, at most one idempotent creation of the
+  recipient's token account, and exactly one `TransferChecked` from a plain
+  (non-multisig) wallet.
 - The transfer moves the configured mint, to the associated token account of
   `CLUB_PAY_TO`, for exactly the price, with 6 decimals. Token and Token-2022
   programs are both recognised.
-- Compute budget settings are under the caps, so a buyer cannot burn a
-  sponsor's SOL on priority fees.
+- Compute budget settings are under the caps (at most 200,000 compute units and
+  50,000 micro-lamports per unit), so a buyer cannot burn a sponsor's SOL on
+  priority fees.
 - The buyer's Ed25519 signature is valid.
 - When the server sponsors the fee, its fee payer appears in no instruction, so
   the transaction cannot spend the sponsor's own funds.
@@ -121,10 +129,17 @@ Before anything touches the network, the server checks the transaction offline:
 ### 4. Settlement
 
 The server simulates the transaction, sends it, re-sends it every two seconds
-and waits for `confirmed` status until the blockhash expires. Only then does it
-record the payment and return the resource. If anything fails, the buyer gets
-`402` with a reason code and a fresh `PAYMENT-REQUIRED` header, and nothing is
-recorded as a tip.
+and waits for `confirmed` status until the blockhash expires (at most 60
+seconds). Only then does it record the payment and return the resource. If
+anything fails, the buyer gets `402` (or `503` when the problem is on the
+server's side) with a reason code, a `message` and a fresh `PAYMENT-REQUIRED`
+header, and nothing is recorded as a tip.
+
+A payment that failed simulation was never sent; the same signed transaction can
+be retried, for example after topping up. A payment that was sent but not seen
+confirmed in time (`settlement_timeout`) may still land: repeat the same request
+with the same `PAYMENT-SIGNATURE` and the server checks the chain again, returning
+the resource if it landed or closing the payment if its blockhash expired.
 
 ### 5. The receipt
 
@@ -141,26 +156,35 @@ The tip is written to the store and broadcast to everyone in the room.
 
 | Code | Meaning |
 |---|---|
-| `payment_required` | No payment was sent |
-| `invalid_payload` | The header is not valid base64 JSON, or the transaction does not decode |
-| `wrong_network` | The payment is for another network |
-| `wrong_asset` | The transfer is not the configured USDC mint |
-| `wrong_recipient` | The transfer does not go to the token account of `CLUB_PAY_TO` |
-| `wrong_amount` | The amount is not exactly the price |
-| `disallowed_instruction` | The transaction does something besides paying |
-| `bad_signature` | A required signature is missing or invalid |
-| `fee_payer_misuse` | The sponsored fee payer is used by an instruction |
-| `replayed` | This transaction was already submitted |
-| `insufficient_funds` | Not enough USDC, or not enough SOL for a self-paid fee |
-| `simulation_failed` | The network rejected the transaction in simulation |
-| `settlement_timeout` | The transaction did not confirm before its blockhash expired |
+| Code | Status | Meaning |
+|---|---|---|
+| `payment_required` | 402 | No payment was sent |
+| `invalid_payload` | 402 | The header is not valid base64 JSON, the envelope is not x402 v2 `exact`, or the transaction does not decode |
+| `wrong_network` | 402 | The payment is for another network |
+| `wrong_asset` | 402 | The transfer is not the configured USDC mint |
+| `wrong_recipient` | 402 | The transfer does not go to the token account of `CLUB_PAY_TO` |
+| `wrong_amount` | 402 | The amount (or decimals) is not exactly the price of this resource |
+| `disallowed_instruction` | 402 | The transaction does something besides paying, or uses address lookup tables |
+| `compute_budget_exceeded` | 402 | The compute unit limit or price is above the cap |
+| `bad_signature` | 402 | A required signature is missing or invalid, or the signer set is wrong |
+| `fee_payer_misuse` | 402 | The fee payer is not the one the `402` asked for, or the sponsored fee payer is used by an instruction |
+| `replayed` | 402 | This transaction was already used, or is being settled right now |
+| `insufficient_funds` | 402 | Not enough USDC in the paying token account |
+| `insufficient_sol` | 402 | A self-paying buyer has no SOL for the network fee |
+| `simulation_failed` | 402 | The network rejected the transaction in simulation (often: the buyer has no USDC token account) |
+| `blockhash_expired` | 402 | The transaction's blockhash expired before it was sent; sign a new one |
+| `settlement_failed` | 402 | The transaction landed on chain but failed |
+| `settlement_timeout` | 402 | The transaction did not confirm in time (see above: retry the same payment to check again) |
+| `fee_sponsor_unavailable` | 503 | The server's fee payer is out of SOL; nothing was charged |
+| `rpc_unavailable` | 503 | The server could not reach its Solana RPC; nothing was sent |
 
 ## The door
 
 `/api/x402/club-cover` works like a tip. After settlement the bouncer checks the
 paying wallet against the ban list and counts its earlier tips to pick a tier:
-newcomer (no tips), regular (1 to 9) or VIP (10 or more). A banned wallet gets
-`admitted: false`; the payment is not refunded. A pass is valid for six hours and
+newcomer (no tips), regular (1 to 9) or VIP (10 or more). The ban check runs
+after verification and before settlement, so a banned wallet gets
+`admitted: false` and is not charged. A pass is valid for six hours and
 the browser remembers it, so a reload does not charge again.
 
 With `CLUB_COVER_PRICE=0` the door is free: the route returns a pass with
@@ -169,7 +193,9 @@ With `CLUB_COVER_PRICE=0` the door is free: the route returns a pass with
 ## Demo mode
 
 With `CLUB_PAYMENTS=demo` (the default) every paid route answers `200` straight
-away with `demo: true` and no payer. Nothing touches Solana. The static demo
+away with `demo: true`, no payer and no transaction. Tickets still carry the
+configured price in `amountAtomics`, so the demo leaderboard shows what the
+evening would have earned. Nothing touches Solana. The static demo
 build behaves the same way inside the browser.
 
 ## Going live on mainnet
