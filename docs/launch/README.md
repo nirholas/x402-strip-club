@@ -17,8 +17,9 @@ not rendered on the website.
 - [ ] npm package published (`npm publish`), so `npx x402-strip-club-mcp` works.
       Until then every command uses `npx -y -p github:nirholas/x402-strip-club ...`.
 - [ ] A public club with `/mcp` reachable over HTTPS (for the claude.ai and ChatGPT
-      connector instructions). https://three.ws/club is the original club; check
-      whether its `/mcp` matches this repository before pointing people at it.
+      connector instructions). https://three.ws serves the club's paid routes, but
+      `https://three.ws/mcp` is a different MCP server (checked 2026-12-14), so a
+      hosted club is needed before telling people to add a remote connector.
 - [ ] Static demo hosted (GitHub Pages is blocked while Actions billing is locked).
 - [ ] Clean-machine install checked: `git clone`, `npm install`, `npm run dev`, tip in demo mode.
 - [ ] Social preview image uploaded in the repository settings (`docs/media/banner.png`, 1280×640).

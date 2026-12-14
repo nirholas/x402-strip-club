@@ -10,8 +10,9 @@ before starting on it. Shipped work is in [CHANGELOG.md](CHANGELOG.md).
   ([server.json](server.json) is ready).
 - **Hosted remote MCP endpoint.** A public club with `/mcp` that claude.ai and
   ChatGPT connectors can use without self-hosting.
-- **Payment robustness.** Resume a payment whose settlement timed out instead of
-  asking for a new one, in the browser checkout and the stdio MCP server.
+- **Payment robustness in agents.** The browser checkout already resends the same
+  payment after a settlement timeout (`retrySamePayment`); teach the stdio MCP
+  server and `examples/tip-agent.mjs` to do the same instead of reporting a failure.
 - **End-to-end devnet test.** A scripted run that pays a real devnet tip from a
   funded test wallet and checks the dance starts.
 

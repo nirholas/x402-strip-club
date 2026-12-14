@@ -42,8 +42,8 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 
 ## Why this?
 
-Most x402 examples are one paid `GET` that returns a string. This is a complete
-merchant you can read in an afternoon and run as is:
+Many x402 examples stop at a single paid endpoint. This is a complete merchant
+you can read in an afternoon and run as is:
 
 - **It settles its own payments.** Verification is offline and strict (exact
   amount, mint, recipient, allowed instructions, replay guard), then the server
