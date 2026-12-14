@@ -36,6 +36,12 @@ the HTTP 402 directly or through the bundled MCP server (stdio `bin/mcp.mjs`, St
 - [docs] 1866ca9 tests/docs/api-examples.test.js: docs/api.md JSON examples vs real demo-server responses. Found undocumented tip fields `agent`, `asset`, `clip`; `agent`/`agent_tip_count` are hard-coded false/0 here, now said plainly; dropped "agent or human" from the recent_tips row. ?express + paid cover, E2E_SLOW documented.
 - [docs] 7d90431 drift test caught CLUB_METRICS_TOKEN (0f5c2f4) undocumented → documented; Node 22+ everywhere after engines >=22 (1e58175).
 - [docs] Ran a read-only server audit (4 high, 4 medium, 10 low; 3 reproduced by PoC) and a client audit (3 high, 9 medium); forwarded to [server] and [client], who fixed them (2f725cc, 9cb93b5, 7a3e62c, 965ac66, f69764d, 11d0e59, 534e9ae, 2df87f8).
+- [server] 2f725cc Agent payers pay only Circle USDC: stdio MCP `pickAccept` dropped the `extra.name === 'USDC'` fallback (a hostile club could have the agent sign a transfer of any token it holds, NFTs included); `buildSvmPayment` refuses non-USDC before loading web3.js. Spend cap commits once the signed tx is handed over (a club could land payments while answering 402). examples/tip-agent.mjs: USDC only, `--use-checkout` runs the club's verifier on the prepared tx before handing it over, `--dry-run` no longer books in demo mode. `verifyTransaction` check-only mode (sponsor as `{ publicKey }`). Sponsored payments with a CU price must set a CU limit. Tests: mcp-protocol, verify.
+- [server] 9cb93b5 Settlement: one settlement in flight per sponsored wallet (`payment_in_progress` 429; memory payer index, Postgres per-payer advisory lock) closes a fee-sponsor SOL drain; simulation `AlreadyProcessed` on a fresh reservation = `replayed` (one payment, two dances across instances/restarts); stale `pending` (> settle timeout + 60 s) resumes instead of blocking forever; `retrySamePayment: true` in 402 bodies; shutdown grace 70 s (+ compose `stop_grace_period`, systemd `TimeoutStopSec`); a tip whose ledger write fails is still broadcast; keypair parse errors no longer echo key bytes; RPC URL logged redacted; startup warnings (memory store / no CLUB_PUBLIC_URL in x402 mode); store tests read `CLUB_TEST_DATABASE_URL` (CI's Postgres suite never ran before); stdio test timeouts. Tests: payments (recovery block), store contract, settle, config.
+- [server] 7a3e62c Request boundaries: MCP batch ≤ 20 messages, 4 at a time; remote-MCP loopback calls carry the caller's IP behind a per-process secret header (before, every MCP user shared 127.0.0.1's buckets; the test fails on the old code); Host header must be a plain host[:port], discovery sends `Vary: Host` without CLUB_PUBLIC_URL, the MCP handler cache never hands out another origin's handler; `/api/solana-rpc` batch costs one token per call; IPv6 rate-limited per /64; SSE clients with > 256 KiB unsent are dropped. Tests: routes.
+- [server] 1e58175 CI: every action pinned to a SHA, test matrix Node 22 + 24, job timeouts; `engines` >= 22 (Node 20 EOL); stdio payer gets its blockhash from server/solana.mjs (not web3.js Connection); `overrides` jayson → uuid ^11.1.1 (npm audit 9 → 6). Test: the stdio payer's tx passes the club's verifier, self-paid and sponsored.
+- [server] 0f5c2f4 Optional `CLUB_METRICS_TOKEN` guards /metrics; .env.example documents production settings (CLUB_PUBLIC_URL, Postgres for real money, POSTGRES_PASSWORD, token generation) and the stdio MCP variables.
+- [server] (this commit) Agents never pay twice for one resource: the stdio MCP payer and examples/tip-agent.mjs resend the same PAYMENT-SIGNATURE on `retrySamePayment` / `payment_in_progress` (Retry-After honoured), and the MCP server keeps an unresolved payment per resource for 2 min so a retried tool call resends it instead of signing anew. New tests/examples/tip-agent.test.js runs the example as a child process against a real club: dry run, self-paid, sponsored, `--use-checkout` (verify-before-sign), and the resend loop (one tx sent, one tip).
 
 ## Verified
 - [docs] 2026-12-14 baseline at 1118f1b: `npx vitest run` → 25 files, 372 tests pass.
@@ -45,10 +51,13 @@ the HTTP 402 directly or through the bundled MCP server (stdio `bin/mcp.mjs`, St
 - [docs] Before changes (1118f1b): `npm run build`, `build:static`, `build:site` OK; `npm run test:e2e` 18/19 (FAIL: "WebGL: tip a dancer", locator timeout; Playwright chromium-headless-shell 1259 had to be installed to scratch).
 - [docs] Ran the server like a new user: demo mode health/tip/leaderboard/MCP tools/list OK; x402 devnet mode returns 402 with devnet USDC mint and warns that CLUB_PAY_TO has no token account; tip-agent quote OK.
 - [docs] Full suite after 99ee818: `npx vitest run --maxWorkers=2` → 30 files, 439 tests pass. `npx vitest run tests/docs` 11/11 at 7d90431; `npm run check` passes (Markdown links, CHANGELOG) after every docs commit; `npm run build:site` 17 pages, unique titles/descriptions, one h1 each, canonical + JSON-LD, 404, robots (AI crawlers allowed), sitemap.
+- [server] 2026-12-14 (this commit): `npx vitest run` → all files pass (count in the commit message); `npm run check` passes; `tests/docs` drift tests pass. Store contract suite against a real Postgres 16 (`CLUB_TEST_DATABASE_URL`, initdb in scratch): 10/10, including concurrent exclusive-payer reservations under the advisory lock. Each security fix has a regression test; the MCP per-caller rate-limit test was run against the old server code and fails there.
+- [server] examples/tip-agent.mjs paid real signed transactions end to end against the club server (fake chain): self-paid, sponsored, checkout. The stdio payer's transactions pass the club's verifier in both fee modes.
 
 ## Failed
 - [client] 3D screenshots time out under load (SwiftShader frame takes >120 s at load ~60); the 3D flow itself is verified by e2e. Retake on a quiet machine.
 - [docs] Full `npx vitest run` was killed (exit 137) once while the machine ran at load ~90 with other sessions; re-run with `--maxWorkers=2` passed (see Verified).
+- [server] Docker image build not verified: the machine's root disk filled (119 GB, 100% used, mostly by other work); `docker build` died with ENOSPC in `npm ci`. CI's docker job builds and smoke-tests the image on every push once Actions billing works.
 
 ## Skipped
 - [client] App i18n → all UI copy is English and inline in templates; extracting strings is a large change for an uncertain audience. Backlog.
@@ -61,6 +70,10 @@ the HTTP 402 directly or through the bundled MCP server (stdio `bin/mcp.mjs`, St
 - [docs] Deploy-to-Render/Railway buttons → need account-specific config; Docker + Compose already documented.
 - [docs] Docs-site search, versioned docs → 17 pages, one major version.
 - [docs] hreflang → translations are GitHub READMEs, not site pages.
+- [server] Requiring CLUB_PUBLIC_URL for mainnet x402 → would break the documented `CLUB_PAYMENTS=x402 CLUB_PAY_TO=... npm start` quickstart; Host validation + `Vary: Host` + startup warning close the poisoning path instead.
+- [server] web3.js 3.x migration → breaking; the remaining 6 audit findings are unreachable at runtime: stream-json is only required by jayson's server utils, never by the browser client web3.js loads; bigint-buffer's overflow is in `toBigIntLE` (decoding), which nothing here calls. Backlog.
+- [server] CSP → needs a browser-tested policy (wallet extensions, WASM decoders, asset origin); not shippable blind at load ~45. Concrete plan in Backlog.
+- [server] Smart-contract checklist → no contracts in this repo.
 
 ## Awaiting owner
 - [client] Real wallet signing: test the checkout with Phantom/Solflare/Backpack on devnet (needs a funded devnet wallet with devnet USDC; `CLUB_PAYMENTS=x402 SOLANA_NETWORK=devnet CLUB_PAY_TO=<your wallet> npm start`, then tip from the browser). Fakes cover the flow in tests/client/pay.test.js.
@@ -73,6 +86,9 @@ the HTTP 402 directly or through the bundled MCP server (stdio `bin/mcp.mjs`, St
 - [docs] Checked 2026-12-14: three.ws answers the club's paid routes (402 on /api/x402/dance-tip, /.well-known/x402 200), but https://three.ws/mcp is three.ws's own paid MCP server, not the club's, and /club/mcp is the page. Launch posts must not tell people to add three.ws/mcp as the club connector; a hosted club /mcp still needs a deploy (owner).
 - [docs] Open the 5 good-first-issues drafted in docs/launch/listings.md; optionally enable GitHub Discussions.
 - [docs] Post the launch drafts in docs/launch/posts.md (read the name/content-filter note first).
+- [server] Devnet end-to-end settlement on the real chain: needs a devnet wallet holding devnet USDC (Circle faucet, https://faucet.circle.com, a web form) and, for sponsored mode, a devnet keypair with SOL. Then `CLUB_PAYMENTS=x402 SOLANA_NETWORK=devnet CLUB_PAY_TO=<wallet> npm start` and `node examples/tip-agent.mjs --url http://localhost:8787 --keypair <buyer.json> --dance rumba` (add `CLUB_FEE_PAYER_KEY=<sponsor.json>` to the server for sponsored; try `--use-checkout`).
+- [server] Free disk on the build machine, then `docker build -t x402-strip-club . && docker run -p 8787:8787 x402-strip-club` and `curl localhost:8787/api/health` (or let CI's docker job do it once GitHub Actions billing is restored).
+- [server] GitHub Actions is billing-locked on this account, so the pinned CI and its Postgres suite have not run there yet.
 
 ## Backlog
 - [client] (M impact / M effort) Extract UI strings for i18n (es, pt-BR, ja, ko, zh-CN match the translated READMEs).
@@ -83,6 +99,14 @@ the HTTP 402 directly or through the bundled MCP server (stdio `bin/mcp.mjs`, St
 - [docs] (med/med) Run the curl examples in docs/api.md against a demo server in a test.
 - [docs] (low/low) cspell + markdownlint in `npm run check`.
 - [docs] (low/med) Detect translated READMEs drifting from README.md (today only links are checked).
+- [server] (H/M) Content-Security-Policy for HTML: `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' <CLUB_ASSET_ORIGIN>; img-src 'self' data: blob: <asset origin>; media-src 'self' blob:; worker-src 'self' blob:`; `frame-ancestors` from a CLUB_FRAME_ANCESTORS setting (default `*` keeps embeds). Ship Report-Only first, run the [client] e2e suite on a quiet machine, then enforce.
+- [server] (M/M) web3.js 3.x (or @solana/kit) for tx parsing and the payer; removes jayson, stream-json and bigint-buffer from the tree.
+- [server] (M/S) stdio `tip_dancer` pays the re-fetched quote, not the one the user approved via `get_payment_requirements`; accept an optional expected price and refuse if it changed (caps bound it today).
+- [server] (M/S) Background re-check of `timeout` payments; today only the buyer's retry resolves them.
+- [server] (L/S) Count on-chain failures per payer in sponsored mode and refuse after K in a window (serialization already bounds the drain to one failed tx at a time).
+- [server] (L/S) Optional Postgres `club_payments` retention job; the memory store drops rows after 24 h.
+- [server] (L/S) HSTS in deploy/Caddyfile and deploy/nginx.conf examples.
+- [server] (L/S) `tipRow` always reports `agent: false` and the leaderboard `agent_tip_count: 0` (kept for three.ws response-shape compatibility; documented by [docs]); either drop or derive them from the MCP user agent.
 
 ## Ideas for other repos
 - [client] "Check again with the same payment" pattern for any x402 browser checkout: keep the sent PAYMENT-SIGNATURE, treat timeouts/network errors/`retrySamePayment` as pending, never auto-sign a second transaction (src/pay/index.js).
@@ -91,4 +115,8 @@ the HTTP 402 directly or through the bundled MCP server (stdio `bin/mcp.mjs`, St
 - [docs] tests/docs/drift.test.js pattern: parse env vars/routes/tools from source and require them in docs; assert generated llms-full.txt is fresh; assert manifest versions agree.
 - [docs] `<!-- description: … -->` override for static-site meta descriptions.
 - [docs] docs/launch/ layout (copy, listings with exact entries, posts, article, video script, checklist).
+- [server] Buyer-side verification: run the seller's own `verifyTransaction` (check-only, sponsor as `{ publicKey }`) before signing anything a server prepared. Fits any x402 `exact` SVM client.
+- [server] Per-payer serialization of sponsored settlements (store-level `exclusivePayer` + Postgres advisory lock) for any x402 facilitator that sponsors fees.
+- [server] Loopback self-calls carry the real client address behind a per-process secret header, so an in-process MCP endpoint does not collapse every caller into 127.0.0.1's rate limits.
+- [server] Agent payers: pay only the canonical stablecoin mint per network, never a label from the 402; keep an unresolved payment per resource and resend it rather than signing again.
 

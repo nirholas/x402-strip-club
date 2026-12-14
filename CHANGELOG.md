@@ -17,6 +17,11 @@ All notable changes to this project are documented here. The format follows
   while answering 402.
 - `examples/tip-agent.mjs --use-checkout` verifies the transaction the club
   prepared before handing it over.
+- The stdio MCP payer and `examples/tip-agent.mjs` never sign a second payment
+  while the first one's outcome is unknown: they resend the same payment on
+  `retrySamePayment` and `payment_in_progress` (honouring `Retry-After`), and
+  the MCP server resends it again if the tool is called again within two
+  minutes for the same resource, instead of paying twice.
 - Sponsored fees: one settlement in flight per paying wallet (new
   `payment_in_progress`, HTTP 429, `Retry-After: 2`), so a wallet cannot
   submit many transactions that each pass simulation and then fail on chain

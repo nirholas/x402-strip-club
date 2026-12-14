@@ -189,6 +189,70 @@ describe('tools/call', () => {
 		expect(spend.spentAtomics).toBe(2000n);
 	});
 
+	describe('a payment whose outcome is not known yet', () => {
+		// A club that answers paid requests from a script; unpaid ones get the usual 402.
+		function scriptedClub(answers, seen) {
+			const base = fakeClubFetch({ mode: 'x402' });
+			return async (url, init = {}) => {
+				const sig = init.headers?.['PAYMENT-SIGNATURE'];
+				if (!sig) return base(url, init);
+				seen.push(sig);
+				const next = answers.length > 1 ? answers.shift() : answers[0];
+				return new Response(JSON.stringify(next.body), { status: next.status, headers: { 'content-type': 'application/json', ...(next.headers ?? {}) } });
+			};
+		}
+		const pendingAnswer = { status: 402, body: { ok: false, error: 'settlement_timeout', message: 'may still land', retrySamePayment: true } };
+		const busyAnswer = { status: 429, body: { ok: false, error: 'payment_in_progress', message: 'settling' }, headers: { 'retry-after': '2' } };
+		const paidAnswer = { status: 200, body: { ok: true, dancer: '1', label: 'Rumba', endsAt: 'soon' }, headers: { 'payment-response': Buffer.from(JSON.stringify({ success: true, transaction: 'sig1' })).toString('base64') } };
+
+		function payingServer(fetchImpl, spend) {
+			let builds = 0;
+			const sleeps = [];
+			const client = createClubClient({ baseUrl: 'https://club.test', fetch: fetchImpl });
+			const s = createMcpServer({
+				clientFor: () => client,
+				payer: { publicKey: 'Agent111', secretKey: new Uint8Array(64) },
+				spend,
+				sleep: async (ms) => { sleeps.push(ms); },
+				buildPayment: async () => `signed-${++builds}`,
+			});
+			return { s, sleeps, builds: () => builds };
+		}
+
+		it('resends the same payment (honouring Retry-After) until the club knows', async () => {
+			const seen = [];
+			const spend = createSpendLedger({ maxUsdc: '0.01', sessionMaxUsdc: '1' });
+			const { s, sleeps, builds } = payingServer(scriptedClub([pendingAnswer, busyAnswer, paidAnswer], seen), spend);
+			const r = await call(s, 'tip_dancer', { dancer: '1', dance: 'rumba' });
+			expect(r.result.structuredContent).toMatchObject({ ok: true, paid: true });
+			expect(seen).toEqual(['signed-1', 'signed-1', 'signed-1']);
+			expect(builds()).toBe(1);
+			expect(sleeps).toEqual([2000, 2000]);
+			expect(spend.spentAtomics).toBe(1000n);
+		});
+
+		it('never signs a second payment while the first is unresolved; the next call resends it', async () => {
+			const seen = [];
+			const answers = [pendingAnswer];
+			const spend = createSpendLedger({ maxUsdc: '0.01', sessionMaxUsdc: '1' });
+			const { s, builds } = payingServer(scriptedClub(answers, seen), spend);
+			const first = await call(s, 'tip_dancer', { dancer: '1', dance: 'rumba' });
+			expect(first.result.structuredContent).toMatchObject({ ok: false, paid: 'unknown', status: 'pending' });
+			expect(first.result.content[0].text).toMatch(/Do NOT sign a new payment/);
+			expect(new Set(seen)).toEqual(new Set(['signed-1']));
+			// the model retries: the same payment goes again, nothing new is signed or charged
+			answers.splice(0, answers.length, paidAnswer);
+			const second = await call(s, 'tip_dancer', { dancer: '1', dance: 'rumba' });
+			expect(second.result.structuredContent).toMatchObject({ ok: true, paid: true });
+			expect(seen.at(-1)).toBe('signed-1');
+			expect(builds()).toBe(1);
+			expect(spend.spentAtomics).toBe(1000n);
+			// settled: a later tip is a new payment
+			await call(s, 'tip_dancer', { dancer: '1', dance: 'rumba' });
+			expect(builds()).toBe(2);
+		});
+	});
+
 	it('rejects invalid arguments as a tool error and unknown tools as a protocol error', async () => {
 		const s = server();
 		const bad = await call(s, 'tip_dancer', { dancer: '1', dance: 'tango' });

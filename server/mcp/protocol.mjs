@@ -148,7 +148,7 @@ export function validateArgs(schema, args) {
 export const MAX_BATCH = 20;
 const BATCH_CONCURRENCY = 4;
 
-export function createMcpServer({ clientFor, payer = null, spend, remote = false, rpcUrl, buildPayment, readDoc, log = () => {} }) {
+export function createMcpServer({ clientFor, payer = null, spend, remote = false, rpcUrl, buildPayment, readDoc, sleep, log = () => {} }) {
 	let negotiated = null; // stdio keeps state; HTTP passes the version per request
 	const docReader = readDoc ?? (async (file) => readFile(resolve(ROOT, file), 'utf8'));
 
@@ -231,7 +231,7 @@ export function createMcpServer({ clientFor, payer = null, spend, remote = false
 						});
 					}
 					const client = await clientFor();
-					const res = await callTool(name, params.arguments ?? {}, { client, payer, spend, remote, rpcUrl, buildPayment });
+					const res = await callTool(name, params.arguments ?? {}, { client, payer, spend, remote, rpcUrl, buildPayment, sleep });
 					return ok(id, forVersion(version, res, 'call'));
 				}
 				case 'resources/list': {

@@ -225,6 +225,8 @@ export function createSpendLedger({ maxUsdc = DEFAULT_MAX_USDC, sessionMaxUsdc =
 	let spent = 0n;
 	let reserved = 0n;
 	return {
+		/** resource URL → a payment handed over whose outcome is still unknown */
+		pending: new Map(),
 		perCallAtomics: perCall,
 		perSessionAtomics: perSession,
 		get spentAtomics() {
@@ -384,6 +386,14 @@ export function errorResult(err) {
 
 // ── paid call (tip / cover) ──────────────────────────────────────────────
 
+/** How long a sent-but-unresolved payment is resent instead of paying anew (a blockhash lives ~60-90 s). */
+export const PENDING_TTL_MS = 120_000;
+/** Resends of the same payment within one tool call while its outcome is unknown. */
+const SAME_PAYMENT_RESENDS = 3;
+const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** The club's "not known yet, send the same payment again" answers. */
+const isPendingAnswer = (r) => r.json?.retrySamePayment === true || r.json?.error === 'payment_in_progress';
+
 async function paidCall(ctx, { kind, path, maxUsdc }) {
 	const { client } = ctx;
 	const resourceUrl = client.baseUrl + path;
@@ -423,35 +433,60 @@ async function paidCall(ctx, { kind, path, maxUsdc }) {
 	}
 
 	// Caps first, then the network.
-	let hold;
-	try {
-		const callCap = maxUsdc != null ? BigInt(toAtomics(String(maxUsdc))) : ctx.spend.perCallAtomics;
-		hold = ctx.spend.reserve(accept.amount, callCap);
-	} catch (err) {
-		return result(`Refused: ${err.message} Nothing was paid.`, { ok: false, paid: false, error: err.code ?? 'invalid_cap', message: err.message, price: quote, resourceUrl }, { isError: true });
+	// A payment this session already handed over whose outcome is unknown is
+	// resent as is: signing a new one would charge twice if the first lands.
+	const pending = ctx.spend.pending;
+	const prior = pending?.get(resourceUrl);
+	if (prior && (Date.now() - prior.at >= PENDING_TTL_MS || prior.amount !== accept.amount)) pending.delete(resourceUrl);
+	const resumed = pending?.get(resourceUrl) ?? null;
+
+	let header = resumed?.header;
+	let hold = null;
+	if (!resumed) {
+		try {
+			const callCap = maxUsdc != null ? BigInt(toAtomics(String(maxUsdc))) : ctx.spend.perCallAtomics;
+			hold = ctx.spend.reserve(accept.amount, callCap);
+		} catch (err) {
+			return result(`Refused: ${err.message} Nothing was paid.`, { ok: false, paid: false, error: err.code ?? 'invalid_cap', message: err.message, price: quote, resourceUrl }, { isError: true });
+		}
+		try {
+			header = await (ctx.buildPayment ?? buildSvmPayment)({ accept, payer: ctx.payer, resourceUrl, rpcUrl: ctx.rpcUrl });
+		} catch (err) {
+			hold.release();
+			return result(`Could not build the payment: ${err.message}. Nothing was paid.`, { ok: false, paid: false, error: 'build_failed', message: err.message, price: quote }, { isError: true });
+		}
 	}
 
-	let header;
-	try {
-		header = await (ctx.buildPayment ?? buildSvmPayment)({ accept, payer: ctx.payer, resourceUrl, rpcUrl: ctx.rpcUrl });
-	} catch (err) {
-		hold.release();
-		return result(`Could not build the payment: ${err.message}. Nothing was paid.`, { ok: false, paid: false, error: 'build_failed', message: err.message, price: quote }, { isError: true });
-	}
-
-	let paid;
-	try {
-		paid = await client.request(path, { headers: { 'PAYMENT-SIGNATURE': header, 'X-PAYMENT': header } });
-	} catch (err) {
-		// The transaction may or may not have landed; keep it counted against the cap.
-		hold.commit();
-		return result(`The paid request failed in flight (${err.message}). The payment may have settled; check recent_tips before retrying.`, { ok: false, paid: 'unknown', error: 'in_flight', message: err.message, price: quote }, { isError: true });
-	}
+	const sendSame = async () => {
+		try {
+			return await client.request(path, { headers: { 'PAYMENT-SIGNATURE': header, 'X-PAYMENT': header } });
+		} catch {
+			return null; // in flight: may or may not have reached the club
+		}
+	};
+	let paid = await sendSame();
 	// From here the club holds a fully signed transaction and could land it
 	// whatever it answers, so the amount counts against the caps either way. A
 	// club that refuses is usually right (nothing sent), but the caps exist for
 	// the club that is not.
-	hold.commit();
+	hold?.commit();
+	// Not known yet (in flight, settlement_timeout, already being settled,
+	// payment_in_progress): ask again with the SAME payment a few times.
+	for (let i = 0; i < SAME_PAYMENT_RESENDS && (!paid || isPendingAnswer(paid)); i++) {
+		const retryAfter = Number(paid?.header('retry-after'));
+		await (ctx.sleep ?? realSleep)((Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter, 10) : 2) * 1000);
+		paid = await sendSame();
+	}
+	if (!paid || isPendingAnswer(paid)) {
+		pending?.set(resourceUrl, { header, amount: accept.amount, at: resumed?.at ?? Date.now() });
+		const msg = paid?.json?.message ?? 'the club could not be reached';
+		return result(
+			`The payment was sent but its outcome is not known yet (${msg}). Do NOT sign a new payment: calling this tool again with the same arguments within two minutes resends this same payment and costs nothing extra. Or check recent_tips.`,
+			{ ok: false, paid: 'unknown', status: 'pending', error: paid?.json?.error ?? 'in_flight', message: msg, price: quote, resourceUrl, spentThisSessionUsdc: usd(ctx.spend.spentAtomics) },
+			{ isError: true },
+		);
+	}
+	pending?.delete(resourceUrl);
 	if (!paid.ok) {
 		const code = paid.json?.error ?? `http_${paid.status}`;
 		const msg = paid.json?.message ?? paid.text?.slice(0, 200) ?? '';

@@ -137,10 +137,25 @@ async function main() {
 		? await payViaCheckout(origin, accept, agent, resource)
 		: await buildPayment(accept, agent, resource, opts.rpc ?? net.rpc);
 
-	// 4. Ask again with the proof.
+	// 4. Ask again with the proof. While the club does not know the outcome
+	// yet (retrySamePayment, payment_in_progress, a dropped connection), send
+	// the SAME payment again: signing a new one would pay twice if both land.
 	console.log('\nSending payment...');
-	const paid = await fetch(resource, { headers: { 'PAYMENT-SIGNATURE': xPayment } });
-	const body = await paid.json().catch(() => ({}));
+	const send = () => fetch(resource, { headers: { 'PAYMENT-SIGNATURE': xPayment } })
+		.then(async (res) => ({ res, body: await res.json().catch(() => ({})) }))
+		.catch(() => null);
+	const unknown = (r) => !r || r.body.retrySamePayment === true || r.body.error === 'payment_in_progress';
+	let answer = await send();
+	for (let i = 0; i < 6 && unknown(answer); i++) {
+		const wait = Math.min(Number(answer?.res.headers.get('retry-after')) || 2, 10);
+		console.log(`  not settled yet (${answer?.body.error ?? 'no answer'}); asking again with the same payment in ${wait}s`);
+		await new Promise((r) => setTimeout(r, wait * 1000));
+		answer = await send();
+	}
+	if (unknown(answer)) {
+		die('the payment was sent but its outcome is still unknown. Do not pay again; check the club\'s recent tips (GET /api/club/tips) in a minute.');
+	}
+	const { res: paid, body } = answer;
 	if (!paid.ok) die(`payment refused (${paid.status}): ${body.error ?? ''} ${body.message ?? ''}`.trim());
 	const receiptHeader = paid.headers.get('payment-response') ?? paid.headers.get('x-payment-response');
 	const receipt = receiptHeader ? unb64json(receiptHeader) : null;
