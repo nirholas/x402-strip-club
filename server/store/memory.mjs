@@ -1,0 +1,172 @@
+// In-process store: the default when DATABASE_URL is unset. Fine for one
+// instance (a laptop, a single VPS); everything is lost on restart, which is
+// acceptable for a demo room. The Postgres store implements the same
+// interface (see ./index.mjs for the contract both honour).
+
+import { EventEmitter } from 'node:events';
+
+// Retention bounds so a long-lived instance stays flat in memory. All-time
+// leaderboard totals and per-wallet visit counts are kept as running
+// aggregates, so evicting old rows never changes those answers.
+const MAX_TIPS = 100_000;
+// A Solana transaction can only land within ~150 blocks (~1-2 minutes) of its
+// blockhash, so after a day the chain itself rejects any replay; the record
+// is no longer needed for replay protection.
+const PAYMENT_RETENTION_MS = 24 * 60 * 60 * 1000;
+
+/** @returns {import('./index.mjs').ClubStore} */
+export function createMemoryStore({ now = () => Date.now() } = {}) {
+	/** @type {import('./index.mjs').TipRecord[]} oldest first */
+	let tips = [];
+	const ticketIds = new Set();
+	/** @type {Map<string, { total: bigint, count: number }>} */
+	const allTime = new Map();
+	/** @type {Map<string, number>} */
+	const visits = new Map();
+	/** @type {Map<string, import('./index.mjs').PaymentRecord>} */
+	const payments = new Map();
+	/** @type {Map<string, import('./index.mjs').BanRecord>} */
+	const bans = new Map();
+	const events = new EventEmitter();
+	events.setMaxListeners(0);
+
+	const iso = (t) => new Date(t).toISOString();
+
+	function prunePayments() {
+		const cutoff = now() - PAYMENT_RETENTION_MS;
+		for (const [sig, p] of payments) {
+			if (Date.parse(p.created_at) >= cutoff) break; // insertion order = age order
+			payments.delete(sig);
+		}
+	}
+
+	return {
+		kind: 'memory',
+
+		async init() {},
+
+		async insertTip(tip) {
+			if (ticketIds.has(tip.ticket_id)) return tips.find((t) => t.ticket_id === tip.ticket_id) ?? null;
+			const record = {
+				ticket_id: tip.ticket_id,
+				dancer: tip.dancer,
+				dance: tip.dance,
+				clip: tip.clip ?? null,
+				label: tip.label ?? null,
+				payer: tip.payer ?? null,
+				network: tip.network ?? null,
+				amount_atomics: tip.amount_atomics == null ? null : String(tip.amount_atomics),
+				asset: tip.asset ?? null,
+				transaction: tip.transaction ?? null,
+				started_at: iso(tip.started_at),
+				ends_at: iso(tip.ends_at),
+				created_at: iso(now()),
+				demo: tip.demo === true,
+			};
+			tips.push(record);
+			ticketIds.add(record.ticket_id);
+			const agg = allTime.get(record.dancer) ?? { total: 0n, count: 0 };
+			agg.total += BigInt(record.amount_atomics ?? 0);
+			agg.count += 1;
+			allTime.set(record.dancer, agg);
+			if (record.payer) visits.set(record.payer, (visits.get(record.payer) ?? 0) + 1);
+			if (tips.length > MAX_TIPS) {
+				const dropped = tips.slice(0, tips.length - MAX_TIPS);
+				tips = tips.slice(-MAX_TIPS);
+				for (const d of dropped) ticketIds.delete(d.ticket_id);
+			}
+			events.emit('tip', record);
+			return record;
+		},
+
+		async listTips({ limit = 20, dancer = null } = {}) {
+			const out = [];
+			for (let i = tips.length - 1; i >= 0 && out.length < limit; i--) {
+				if (!dancer || tips[i].dancer === dancer) out.push(tips[i]);
+			}
+			return out;
+		},
+
+		async tipTotals({ since = null } = {}) {
+			if (!since) {
+				return [...allTime].map(([dancer, a]) => ({ dancer, total_atomics: a.total.toString(), tip_count: a.count }));
+			}
+			const cutoff = since.getTime();
+			const by = new Map();
+			for (let i = tips.length - 1; i >= 0; i--) {
+				const t = tips[i];
+				if (Date.parse(t.created_at) < cutoff) break;
+				const a = by.get(t.dancer) ?? { total: 0n, count: 0 };
+				a.total += BigInt(t.amount_atomics ?? 0);
+				a.count += 1;
+				by.set(t.dancer, a);
+			}
+			return [...by].map(([dancer, a]) => ({ dancer, total_atomics: a.total.toString(), tip_count: a.count }));
+		},
+
+		async countTipsByPayer(payer) {
+			return payer ? visits.get(payer) ?? 0 : 0;
+		},
+
+		async reservePayment({ signature, route, payer = null, amount_atomics = null, network = null }) {
+			prunePayments();
+			const existing = payments.get(signature);
+			if (existing) return { reserved: false, payment: { ...existing } };
+			const ts = iso(now());
+			payments.set(signature, {
+				signature, route, payer, amount_atomics: amount_atomics == null ? null : String(amount_atomics),
+				network, status: 'pending', created_at: ts, updated_at: ts,
+			});
+			return { reserved: true, payment: { ...payments.get(signature) } };
+		},
+
+		async getPayment(signature) {
+			const p = payments.get(signature);
+			return p ? { ...p } : null;
+		},
+
+		async updatePaymentStatus(signature, from, to) {
+			const p = payments.get(signature);
+			const allowed = Array.isArray(from) ? from : [from];
+			if (!p || !allowed.includes(p.status)) return false;
+			p.status = to;
+			p.updated_at = iso(now());
+			return true;
+		},
+
+		async releasePayment(signature, status = 'pending') {
+			const p = payments.get(signature);
+			if (!p || p.status !== status) return false;
+			payments.delete(signature);
+			return true;
+		},
+
+		async addBan({ wallet, reason = null, banned_by = null }) {
+			const record = { wallet, reason, banned_by, created_at: iso(now()) };
+			bans.set(wallet, record);
+			return { ...record };
+		},
+
+		async removeBan(wallet) {
+			return bans.delete(wallet);
+		},
+
+		async findBan(wallet) {
+			const b = wallet ? bans.get(wallet) : null;
+			return b ? { ...b } : null;
+		},
+
+		async listBans() {
+			return [...bans.values()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map((b) => ({ ...b }));
+		},
+
+		onTip(listener) {
+			events.on('tip', listener);
+			return () => events.off('tip', listener);
+		},
+
+		async close() {
+			events.removeAllListeners();
+		},
+	};
+}

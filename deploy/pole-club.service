@@ -1,0 +1,32 @@
+# systemd unit for Pole Club.
+#
+#   sudo cp deploy/pole-club.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now pole-club
+#
+# Expects the app in /opt/pole-club (npm ci && npm run build done) and its
+# settings in /etc/pole-club.env (see .env.example).
+
+[Unit]
+Description=Pole Club
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pole-club
+Group=pole-club
+WorkingDirectory=/opt/pole-club
+EnvironmentFile=/etc/pole-club.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node server/index.mjs
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=/opt/pole-club
+
+[Install]
+WantedBy=multi-user.target

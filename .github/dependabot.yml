@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      three:
+        patterns: ["three", "postprocessing", "@pixiv/*"]
+      solana:
+        patterns: ["@solana/*", "@wallet-standard/*"]
+      tooling:
+        patterns: ["vite", "vitest", "playwright", "marked", "@gltf-transform/*", "meshoptimizer"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly

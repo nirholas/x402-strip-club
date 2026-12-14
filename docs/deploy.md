@@ -1,0 +1,103 @@
+# Deploy
+
+The club is one Node process. Put it behind HTTPS, give it Postgres if you want
+tips to survive restarts, and point it at your own RPC for real payments.
+
+## Docker
+
+```sh
+docker build -t pole-club .
+docker run -d -p 8787:8787 --env-file .env --name pole-club pole-club
+```
+
+The image runs as an unprivileged user, has a health check on `/api/health` and
+stops cleanly on `SIGTERM`.
+
+## Docker Compose with Postgres
+
+[docker-compose.yml](../docker-compose.yml) runs the club and Postgres 17:
+
+```sh
+cp .env.example .env     # edit it
+docker compose up -d --build
+docker compose logs -f club
+```
+
+Migrations run automatically at startup. Set `POSTGRES_PASSWORD` in `.env` to
+something other than the default. The walkthrough is in
+[tutorial 4](tutorials/04-deploy-with-docker-and-postgres.md).
+
+## Without Docker
+
+```sh
+npm ci
+npm run build
+NODE_ENV=production npm start
+```
+
+A systemd unit is in [deploy/pole-club.service](../deploy/pole-club.service).
+
+## Reverse proxy
+
+Server-Sent Events need a proxy that does not buffer responses. The server sends
+`X-Accel-Buffering: no` for nginx. Set `CLUB_TRUST_PROXY=1` so rate limits see
+real client addresses, and `CLUB_PUBLIC_URL` so discovery documents carry your
+public URL.
+
+Caddy, which also gets the HTTPS certificate for you ([deploy/Caddyfile](../deploy/Caddyfile)):
+
+```
+club.example.com {
+	reverse_proxy 127.0.0.1:8787 {
+		flush_interval -1
+	}
+}
+```
+
+nginx ([deploy/nginx.conf](../deploy/nginx.conf)):
+
+```nginx
+location / {
+	proxy_pass http://127.0.0.1:8787;
+	proxy_http_version 1.1;
+	proxy_set_header Host $host;
+	proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+	proxy_set_header X-Forwarded-Proto $scheme;
+	proxy_buffering off;
+	proxy_read_timeout 1h;
+}
+```
+
+## Static hosting
+
+```sh
+npm run build:static
+```
+
+Upload `dist-static/` anywhere: GitHub Pages, Cloudflare Pages, Netlify, S3, a
+folder on an existing site. It works under any path. Tips are simulated in the
+browser; for real payments you need the server.
+
+`npm run build:site` builds the project website (landing page, these docs and
+the static demo under `/demo/`) into `_site/`. The
+[Pages workflow](../.github/workflows/pages.yml) publishes it.
+
+## Scaling
+
+Run several instances against one Postgres database behind a load balancer.
+Tips, payments and bans live in the database, and `LISTEN/NOTIFY` fans each tip
+out to every instance's viewers. Presence counts are per instance. SSE
+connections are long-lived, so prefer least-connections balancing.
+
+## Production checklist
+
+- [ ] `CLUB_PAYMENTS=x402` and `SOLANA_NETWORK=mainnet`
+- [ ] `CLUB_PAY_TO` is a wallet you control and its USDC token account exists
+- [ ] `SOLANA_RPC_URL` is your own endpoint, not the public one
+- [ ] `DATABASE_URL` is set and backed up
+- [ ] `CLUB_PUBLIC_URL` is your HTTPS URL
+- [ ] `CLUB_TRUST_PROXY=1` if behind a proxy, and the proxy does not buffer SSE
+- [ ] If sponsoring fees: `CLUB_FEE_PAYER_KEY` is a separate wallet with a small SOL balance, and you watch that balance
+- [ ] `CLUB_ADMIN_TOKEN` is long and random, or unset
+- [ ] You paid a real tip end to end and saw it on Solscan
+- [ ] `/metrics` is scraped, or at least `/api/health` is monitored
