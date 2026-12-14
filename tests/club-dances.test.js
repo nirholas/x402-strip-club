@@ -1,6 +1,6 @@
 /**
  * The /club dance picker (src/club-dances.js) and the paid endpoint that books
- * the performance (api/x402/dance-tip.js STYLES) are two lists of the same
+ * the performance (shared/styles.js STYLES) are two lists of the same
  * thing, maintained by hand in two files. They drifted: the picker offered
  * "Climb + Invert" long after that routine was re-choreographed, and a style
  * added to the endpoint stayed invisible in the UI.
@@ -15,12 +15,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { DANCES, DANCE_KEYS, danceLabel } from '../src/club-dances.js';
-import { STYLES } from '../api/x402/dance-tip.js';
+import { STYLES } from '../shared/styles.js';
 import { styleAudioFor } from '../src/club-audio.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
-const manifest = JSON.parse(readFileSync(resolve(ROOT, 'public/animations/manifest.json'), 'utf8'));
+const manifest = JSON.parse(readFileSync(resolve(ROOT, 'tests/_fixtures/animations-manifest.json'), 'utf8'));
 const CLIP_NAMES = new Set(manifest.map((c) => c.name));
 
 describe('club dance picker', () => {

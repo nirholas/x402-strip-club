@@ -1,12 +1,12 @@
 // The dance styles the /club stage offers, in menu order.
 //
-// The paid endpoint (api/x402/dance-tip.js STYLES) owns what each style *is*:
+// shared/styles.js (STYLES, also used by the server) owns what each style *is*:
 // which clip or clip sequence plays, for how long, and over which audio loop.
 // This module owns only what the picker shows, so the browser bundle does not
 // have to import a server handler. tests/club-dances.test.js asserts the two
 // lists never drift: same keys, same labels, in the same order.
 //
-// Adding a style: add it to STYLES in api/x402/dance-tip.js (with a `track`
+// Adding a style: add it to STYLES in shared/styles.js (with a `track`
 // present in public/club/audio/), map its audio in src/club-audio.js
 // TRACK_BY_DANCE, then add the row here.
 

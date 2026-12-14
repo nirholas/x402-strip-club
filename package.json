@@ -3,24 +3,46 @@
 	"version": "1.0.0",
 	"private": true,
 	"description": "Pole Club: a browser 3D nightclub (three.js) where dancers perform when you tip $0.001 USDC over x402 on Solana. Self-hostable server with demo and real-payment modes.",
-	"keywords": ["three.js", "webgl", "3d", "x402", "solana", "usdc", "micropayments", "nightclub", "dance", "avatars", "glb", "vite", "three-ws"],
+	"keywords": [
+		"three.js",
+		"webgl",
+		"3d",
+		"x402",
+		"solana",
+		"usdc",
+		"micropayments",
+		"nightclub",
+		"dance",
+		"avatars",
+		"glb",
+		"vite",
+		"three-ws"
+	],
 	"homepage": "https://nirholas.github.io/three-ws-club/",
-	"repository": { "type": "git", "url": "git+https://github.com/nirholas/three-ws-club.git" },
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/nirholas/three-ws-club.git"
+	},
 	"bugs": "https://github.com/nirholas/three-ws-club/issues",
 	"author": "nirholas",
 	"license": "Apache-2.0",
 	"type": "module",
-	"engines": { "node": ">=20" },
+	"engines": {
+		"node": ">=20"
+	},
 	"scripts": {
 		"postinstall": "node scripts/copy-three-decoders.mjs",
 		"dev": "vite",
 		"build": "vite build",
 		"build:static": "CLUB_STATIC=1 vite build --outDir dist-static --emptyOutDir",
+		"build:site": "node scripts/build-site.mjs",
 		"start": "node server/index.mjs",
 		"preview": "npm run build && npm start",
 		"test": "vitest run",
 		"test:watch": "vitest",
+		"test:e2e": "node tests/e2e/run.mjs",
 		"db:migrate": "node server/migrate.mjs",
+		"check": "node scripts/check.mjs",
 		"build:club-props": "node scripts/build-club-props.mjs",
 		"build:club-venue": "node scripts/build-club-venue.mjs",
 		"build:club-hdri": "node scripts/build-club-hdri.mjs",
@@ -31,6 +53,7 @@
 		"@pixiv/three-vrm-animation": "^3.6.1",
 		"@solana/spl-token": "^0.4.14",
 		"@solana/web3.js": "^1.98.4",
+		"@wallet-standard/app": "^1.1.0",
 		"postprocessing": "^6.39.5",
 		"three": "^0.187.0"
 	},
@@ -41,7 +64,9 @@
 		"@gltf-transform/core": "^4.4.0",
 		"@gltf-transform/extensions": "^4.4.0",
 		"@gltf-transform/functions": "^4.4.0",
+		"marked": "^15.0.12",
 		"meshoptimizer": "^0.25.0",
+		"playwright": "^1.57.0",
 		"vite": "^8.3.8",
 		"vitest": "^5.1.2"
 	}
