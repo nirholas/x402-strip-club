@@ -337,6 +337,20 @@ describe('X402.pay', () => {
 		expect(notify).toBeNull();
 	});
 
+	it('announces the paying wallet once (wallet:changed) so the door can drop a pass bound to another wallet', async () => {
+		const club = fakeClub();
+		vi.stubEnv('BASE_URL', '/');
+		vi.stubGlobal('document', { baseURI: BASE });
+		const events = [];
+		const win = { dispatchEvent: (e) => events.push([e.type, e.detail]) };
+		const ui = fakeUi();
+		const cfg = normalizeConfig({ payments: 'x402', rpcProxy: '/api/solana-rpc' });
+		const { pay } = createCheckout({ fetchImpl: club.fetchImpl, detect: () => [fakeWallet()], config: () => cfg, ui, win });
+		await pay({ endpoint: '/api/x402/dance-tip?dancer=1&dance=hiphop' });
+		await pay({ endpoint: '/api/x402/dance-tip?dancer=1&dance=hiphop' });
+		expect(events).toEqual([['wallet:changed', { address: 'Buyer111' }]]);
+	});
+
 	it('reports a network failure', async () => {
 		const { pay } = await checkout({ club: { fetchImpl: async () => { throw new TypeError('Failed to fetch'); } } });
 		await expect(pay({ endpoint: '/api/x402/dance-tip?dancer=1&dance=hiphop' })).rejects.toMatchObject({ code: 'network' });

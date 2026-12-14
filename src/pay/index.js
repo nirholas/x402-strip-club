@@ -152,6 +152,17 @@ export function createCheckout({
 	// on a Tip button) must not replace the first dialog and strand its promise.
 	let activeFlow = false;
 
+	// The cover pass is bound to the wallet that paid it (src/club-gate.js
+	// listens): tell the page when a different wallet connects.
+	let lastBuyer = null;
+	function announceWallet(address) {
+		if (!address || address === lastBuyer) return;
+		lastBuyer = address;
+		try {
+			win?.dispatchEvent?.(new CustomEvent('wallet:changed', { detail: { address } }));
+		} catch { /* no CustomEvent in this environment */ }
+	}
+
 	function walletFlow({ url, init, accept, merchant, action, autoConnect, autoClose, cfg }) {
 		return new Promise((resolve, reject) => {
 			let attempt = 0;
@@ -259,6 +270,7 @@ export function createCheckout({
 					const buyer = await wallet.connect();
 					if (stale()) return;
 					remember(wallet.id);
+					announceWallet(buyer);
 
 					ui.progress('prepare', 'Checking your USDC and preparing the transfer…');
 					await assertUsdcBalance({ fetchImpl, rpcProxy: cfg.rpcProxy, owner: buyer, accept });
