@@ -1120,7 +1120,20 @@ labelled "USDC" with another mint is ignored. The spend is reserved before
 signing, so caps hold even with parallel calls. Once the signed transaction has
 been handed to the club it counts against the caps even if the club then refuses
 it, because the club holds a transaction it could still land; the refusal
-message says so. Logs go to stderr; stdout carries only JSON-RPC.
+message says so.
+
+`tip_dancer` and `pay_cover` never sign a second payment for an outcome they do
+not know yet. When the club answers with `retrySamePayment`, with `429
+payment_in_progress` (waiting `Retry-After`, at most 10 s), or the connection
+drops, they resend the **same** signed payment up to 3 times within the call. If
+the outcome is still unknown, the result is
+`{ "ok": false, "paid": "unknown", "status": "pending" }` with the instruction not
+to sign a new payment: calling the tool again with the same arguments within two
+minutes resends that same payment (it is kept per resource URL for 120 s, for the
+same price only). `examples/tip-agent.mjs` does the same (up to 6 resends) and
+exits with code 1 and "do not pay again" if the outcome is still unknown.
+
+Logs go to stderr; stdout carries only JSON-RPC.
 
 ## The remote endpoint
 
@@ -1277,6 +1290,7 @@ npx @modelcontextprotocol/inspector node bin/mcp.mjs --url http://localhost:8787
 
 | Symptom | Fix |
 |---|---|
+| `paid: "unknown"`, `status: "pending"` | The payment was sent but not seen confirmed. Do not pay again: call the same tool with the same arguments within two minutes to resend the same payment, or check `recent_tips` |
 | `payment_required` from `tip_dancer` | Nothing was paid: no wallet is configured, or you are on the remote endpoint. Set `X402_STRIP_CLUB_KEYPAIR` on the stdio server |
 | `spend_cap` | The price or the session total is above the caps. Refused payments that were already handed to the club count too. Raise `X402_STRIP_CLUB_MAX_USDC` / `X402_STRIP_CLUB_SESSION_MAX_USDC` deliberately |
 | `insufficient_funds` | The agent wallet needs USDC, and a little SOL when the club does not sponsor fees |
