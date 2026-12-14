@@ -38,19 +38,19 @@ Dancers: `1` Nyx, `2` Ari, `3` Sable (clubs can rename them; see /api/club/confi
 ## Docs
 
 - [README](https://github.com/nirholas/x402-strip-club/blob/main/README.md): overview, quick start, client setup for Claude, ChatGPT, Cursor, VS Code, Gemini, Grok
-- [Payments with x402](https://nirholas.github.io/x402-strip-club/docs/payments-x402.html): the full flow, verification rules and error codes
-- [API reference](https://nirholas.github.io/x402-strip-club/docs/api.html): every route with examples
-- [MCP server](https://nirholas.github.io/x402-strip-club/docs/mcp.html): tools, transports, spend caps, per-client setup
-- [AI agents](https://nirholas.github.io/x402-strip-club/docs/agents.html): discovery, paying the 402, skills and safety
-- [Tip from an AI agent](https://nirholas.github.io/x402-strip-club/docs/tutorials/03-tip-from-an-ai-agent.html): tutorial with examples/tip-agent.mjs
-- [Configuration](https://nirholas.github.io/x402-strip-club/docs/configuration.html): every environment variable
+- [Payments with x402](https://github.com/nirholas/x402-strip-club/blob/main/docs/payments-x402.md): the full flow, verification rules and error codes
+- [API reference](https://github.com/nirholas/x402-strip-club/blob/main/docs/api.md): every route with examples
+- [MCP server](https://github.com/nirholas/x402-strip-club/blob/main/docs/mcp.md): tools, transports, spend caps, per-client setup
+- [AI agents](https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md): discovery, paying the 402, skills and safety
+- [Tip from an AI agent](https://github.com/nirholas/x402-strip-club/blob/main/docs/tutorials/03-tip-from-an-ai-agent.md): tutorial with examples/tip-agent.mjs
+- [Configuration](https://github.com/nirholas/x402-strip-club/blob/main/docs/configuration.md): every environment variable
 
 ## Optional
 
-- [Full text of all docs](https://nirholas.github.io/x402-strip-club/llms-full.txt)
-- [Live demo (static, free)](https://nirholas.github.io/x402-strip-club/demo/)
-- [Architecture](https://nirholas.github.io/x402-strip-club/docs/architecture.html)
-- [Deploy](https://nirholas.github.io/x402-strip-club/docs/deploy.html)
+- [Full text of all docs](https://github.com/nirholas/x402-strip-club/blob/main/llms-full.txt)
+- [Live club on three.ws](https://three.ws/club): real x402 tips in USDC on Solana
+- [Architecture](https://github.com/nirholas/x402-strip-club/blob/main/docs/architecture.md)
+- [Deploy](https://github.com/nirholas/x402-strip-club/blob/main/docs/deploy.md)
 - [Agent skill](https://github.com/nirholas/x402-strip-club/blob/main/skills/x402-strip-club/SKILL.md)
 
 
@@ -60,7 +60,7 @@ Dancers: `1` Nyx, `2` Ari, `3` Sable (clubs can rename them; see /api/club/confi
 
 <div align="center">
 
-<a href="https://nirholas.github.io/x402-strip-club/"><img src="docs/media/banner.png" alt="x402 Strip Club: tip $0.001 in USDC and the dancer takes the stage. x402, Solana, MCP." width="100%"></a>
+<a href="https://three.ws/club"><img src="docs/media/banner.png" alt="x402 Strip Club: tip $0.001 in USDC and the dancer takes the stage. x402, Solana, MCP." width="100%"></a>
 
 # x402 Strip Club
 
@@ -68,8 +68,8 @@ Dancers: `1` Nyx, `2` Ari, `3` Sable (clubs can rename them; see /api/club/confi
 Tip **$0.001 USDC** with the [x402](https://x402.org) payment protocol on **Solana** and a dancer takes the stage, live, for everyone in the room.
 Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Required`, or through the built-in **MCP server**.
 
-[![Live demo](https://img.shields.io/badge/live%20demo-play%20in%20your%20browser-ff2bd6?style=for-the-badge)](https://nirholas.github.io/x402-strip-club/demo/)
-[![Docs](https://img.shields.io/badge/docs-read-22e3ff?style=for-the-badge)](https://nirholas.github.io/x402-strip-club/docs/)
+[![Live club](https://img.shields.io/badge/live%20club-three.ws%2Fclub-ff2bd6?style=for-the-badge)](https://three.ws/club)
+[![Docs](https://img.shields.io/badge/docs-read-22e3ff?style=for-the-badge)](https://github.com/nirholas/x402-strip-club/tree/main/docs)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![x402 v2](https://img.shields.io/badge/x402-v2%20exact-ff2bd6.svg)](docs/payments-x402.md)
@@ -79,7 +79,7 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 [![Node 20+](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](package.json)
 [![llms.txt](https://img.shields.io/badge/llms.txt-yes-555.svg)](llms.txt)
 
-[Live demo](https://nirholas.github.io/x402-strip-club/demo/) ·
+[Live club](https://three.ws/club) ·
 [Quick start](#quick-start) ·
 [Tip from an AI agent](#tip-from-an-ai-agent-in-3-lines) ·
 [MCP and plugins](#use-it-from-claude-chatgpt-cursor-vs-code-gemini-grok) ·
@@ -101,7 +101,7 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 
 ## Quick start
 
-**Play now:** <https://nirholas.github.io/x402-strip-club/demo/> (static demo, tips are simulated, no wallet needed).
+**Play now:** <https://three.ws/club> (the live club on three.ws: tip real USDC on Solana with a wallet).
 
 **Run it locally** (Node 20+):
 
@@ -1219,8 +1219,7 @@ A club describes itself, so an agent needs nothing but its URL:
 | `/.well-known/ai-plugin.json` | Legacy plugin manifest pointing at the OpenAPI document |
 | `/robots.txt`, `/sitemap.xml` | Crawlers. AI crawlers are explicitly allowed |
 
-The project site serves static copies at
-<https://nirholas.github.io/x402-strip-club/> (its demo is free, so its
+The static project site (`npm run build:site`) serves static copies (its demo is free, so its
 `/.well-known/x402` lists no paid resources and points at self-hosting).
 
 ## Paying the 402
@@ -2462,5 +2461,5 @@ node examples/tip-agent.mjs --url $BASE --keypair ./agent.json --dancer 1 --danc
 - Routines: `hiphop`, `rumba`, `silly`, `thriller`, `capoeira`, `offabean`, `twerk` (pole), `spin`, `climb`, `combo` (multi-step).
 - Error codes on a refused payment: `wrong_network`, `wrong_asset`, `wrong_recipient`, `wrong_amount`, `disallowed_instruction`, `bad_signature`, `fee_payer_misuse`, `replayed`, `insufficient_funds`, `simulation_failed`, `settlement_timeout`.
 - Discovery on any club: `/.well-known/x402`, `/openapi.json`, `/llms.txt`, `/.well-known/mcp/server-card.json`.
-- Docs: https://nirholas.github.io/x402-strip-club/docs/agents.html
+- Docs: https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md
 

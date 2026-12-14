@@ -87,7 +87,7 @@ export function apiLandingPage(config, baseUrl) {
 <link rel="alternate" type="text/plain" href="/llms.txt" title="LLM guide">
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:44rem;margin:3rem auto;padding:0 1rem;background:#0b0610;color:#eee}a{color:#ff5fd2}code{color:#9ee7ff}</style></head>
 <body><h1>${name}</h1><p>This server runs the API only (no <code>dist/</code> build). Tip a dancer with x402: <code>GET ${base}/api/x402/dance-tip?dancer=1&amp;dance=spin</code>. AI agents can connect over MCP at <code>${base}/mcp</code>.</p>
-<ul>${links}</ul><p>Run the 3D club: <a href="https://github.com/nirholas/x402-strip-club">github.com/nirholas/x402-strip-club</a> · <a href="https://nirholas.github.io/x402-strip-club/demo/">demo</a></p></body></html>`;
+<ul>${links}</ul><p>Run the 3D club: <a href="https://github.com/nirholas/x402-strip-club">github.com/nirholas/x402-strip-club</a> · <a href="https://three.ws/club">live club</a></p></body></html>`;
 }
 
 export function createApp({

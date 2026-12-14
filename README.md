@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://nirholas.github.io/x402-strip-club/"><img src="docs/media/banner.png" alt="x402 Strip Club: tip $0.001 in USDC and the dancer takes the stage. x402, Solana, MCP." width="100%"></a>
+<a href="https://three.ws/club"><img src="docs/media/banner.png" alt="x402 Strip Club: tip $0.001 in USDC and the dancer takes the stage. x402, Solana, MCP." width="100%"></a>
 
 # x402 Strip Club
 
@@ -8,8 +8,8 @@
 Tip **$0.001 USDC** with the [x402](https://x402.org) payment protocol on **Solana** and a dancer takes the stage, live, for everyone in the room.
 Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Required`, or through the built-in **MCP server**.
 
-[![Live demo](https://img.shields.io/badge/live%20demo-play%20in%20your%20browser-ff2bd6?style=for-the-badge)](https://nirholas.github.io/x402-strip-club/demo/)
-[![Docs](https://img.shields.io/badge/docs-read-22e3ff?style=for-the-badge)](https://nirholas.github.io/x402-strip-club/docs/)
+[![Live club](https://img.shields.io/badge/live%20club-three.ws%2Fclub-ff2bd6?style=for-the-badge)](https://three.ws/club)
+[![Docs](https://img.shields.io/badge/docs-read-22e3ff?style=for-the-badge)](https://github.com/nirholas/x402-strip-club/tree/main/docs)
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![x402 v2](https://img.shields.io/badge/x402-v2%20exact-ff2bd6.svg)](docs/payments-x402.md)
@@ -19,7 +19,7 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 [![Node 20+](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](package.json)
 [![llms.txt](https://img.shields.io/badge/llms.txt-yes-555.svg)](llms.txt)
 
-[Live demo](https://nirholas.github.io/x402-strip-club/demo/) ·
+[Live club](https://three.ws/club) ·
 [Quick start](#quick-start) ·
 [Tip from an AI agent](#tip-from-an-ai-agent-in-3-lines) ·
 [MCP and plugins](#use-it-from-claude-chatgpt-cursor-vs-code-gemini-grok) ·
@@ -41,7 +41,7 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 
 ## Quick start
 
-**Play now:** <https://nirholas.github.io/x402-strip-club/demo/> (static demo, tips are simulated, no wallet needed).
+**Play now:** <https://three.ws/club> (the live club on three.ws: tip real USDC on Solana with a wallet).
 
 **Run it locally** (Node 20+):
 

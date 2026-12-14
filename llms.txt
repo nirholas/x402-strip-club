@@ -38,17 +38,17 @@ Dancers: `1` Nyx, `2` Ari, `3` Sable (clubs can rename them; see /api/club/confi
 ## Docs
 
 - [README](https://github.com/nirholas/x402-strip-club/blob/main/README.md): overview, quick start, client setup for Claude, ChatGPT, Cursor, VS Code, Gemini, Grok
-- [Payments with x402](https://nirholas.github.io/x402-strip-club/docs/payments-x402.html): the full flow, verification rules and error codes
-- [API reference](https://nirholas.github.io/x402-strip-club/docs/api.html): every route with examples
-- [MCP server](https://nirholas.github.io/x402-strip-club/docs/mcp.html): tools, transports, spend caps, per-client setup
-- [AI agents](https://nirholas.github.io/x402-strip-club/docs/agents.html): discovery, paying the 402, skills and safety
-- [Tip from an AI agent](https://nirholas.github.io/x402-strip-club/docs/tutorials/03-tip-from-an-ai-agent.html): tutorial with examples/tip-agent.mjs
-- [Configuration](https://nirholas.github.io/x402-strip-club/docs/configuration.html): every environment variable
+- [Payments with x402](https://github.com/nirholas/x402-strip-club/blob/main/docs/payments-x402.md): the full flow, verification rules and error codes
+- [API reference](https://github.com/nirholas/x402-strip-club/blob/main/docs/api.md): every route with examples
+- [MCP server](https://github.com/nirholas/x402-strip-club/blob/main/docs/mcp.md): tools, transports, spend caps, per-client setup
+- [AI agents](https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md): discovery, paying the 402, skills and safety
+- [Tip from an AI agent](https://github.com/nirholas/x402-strip-club/blob/main/docs/tutorials/03-tip-from-an-ai-agent.md): tutorial with examples/tip-agent.mjs
+- [Configuration](https://github.com/nirholas/x402-strip-club/blob/main/docs/configuration.md): every environment variable
 
 ## Optional
 
-- [Full text of all docs](https://nirholas.github.io/x402-strip-club/llms-full.txt)
-- [Live demo (static, free)](https://nirholas.github.io/x402-strip-club/demo/)
-- [Architecture](https://nirholas.github.io/x402-strip-club/docs/architecture.html)
-- [Deploy](https://nirholas.github.io/x402-strip-club/docs/deploy.html)
+- [Full text of all docs](https://github.com/nirholas/x402-strip-club/blob/main/llms-full.txt)
+- [Live club on three.ws](https://three.ws/club): real x402 tips in USDC on Solana
+- [Architecture](https://github.com/nirholas/x402-strip-club/blob/main/docs/architecture.md)
+- [Deploy](https://github.com/nirholas/x402-strip-club/blob/main/docs/deploy.md)
 - [Agent skill](https://github.com/nirholas/x402-strip-club/blob/main/skills/x402-strip-club/SKILL.md)

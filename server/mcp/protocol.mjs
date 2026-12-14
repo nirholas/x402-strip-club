@@ -193,7 +193,7 @@ export function createMcpServer({ clientFor, payer = null, spend, remote = false
 					const serverInfo = { name: SERVER_NAME, version: await packageVersion() };
 					if (STRUCTURED.has(chosen)) {
 						serverInfo.title = SERVER_TITLE;
-						serverInfo.websiteUrl = 'https://nirholas.github.io/x402-strip-club/';
+						serverInfo.websiteUrl = 'https://three.ws/club';
 					}
 					return ok(id, {
 						protocolVersion: chosen,

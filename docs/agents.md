@@ -34,8 +34,7 @@ A club describes itself, so an agent needs nothing but its URL:
 | `/.well-known/ai-plugin.json` | Legacy plugin manifest pointing at the OpenAPI document |
 | `/robots.txt`, `/sitemap.xml` | Crawlers. AI crawlers are explicitly allowed |
 
-The project site serves static copies at
-<https://nirholas.github.io/x402-strip-club/> (its demo is free, so its
+The static project site (`npm run build:site`) serves static copies (its demo is free, so its
 `/.well-known/x402` lists no paid resources and points at self-hosting).
 
 ## Paying the 402

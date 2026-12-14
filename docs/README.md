@@ -35,9 +35,9 @@ Step-by-step walkthroughs, in order of difficulty. See the [tutorial index](tuto
 
 | Mode | Payments | Needs | Use it for |
 |---|---|---|---|
-| Static demo | Simulated in the browser | Any static host | A shareable demo, GitHub Pages ([live](https://nirholas.github.io/x402-strip-club/demo/)) |
+| Static demo | Simulated in the browser | Any static host | A shareable demo, GitHub Pages |
 | Server, `CLUB_PAYMENTS=demo` | Free, simulated | Node 20+ | Development, events without money |
-| Server, `CLUB_PAYMENTS=x402` | Real USDC on devnet or mainnet | Node 20+, a Solana wallet, an RPC | Production |
+| Server, `CLUB_PAYMENTS=x402` | Real USDC on devnet or mainnet | Node 20+, a Solana wallet, an RPC | Production (live: [three.ws/club](https://three.ws/club)) |
 
 Devices without WebGL 2 get a lightweight 2D version of the club automatically;
 add `?lite` to the URL to force it, or `?express` to skip the walk-in.
