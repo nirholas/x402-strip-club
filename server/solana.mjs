@@ -6,6 +6,20 @@
 // timeout, errors carry the RPC's code, and tests can swap in a plain object
 // with the same methods (see tests/server/settle.test.js).
 
+/**
+ * An RPC URL fit for logs: hosted RPCs put the API key in the query string
+ * (?api-key=...), the path (/v2/<key>) or userinfo, so keep only the origin.
+ */
+export function redactUrl(url) {
+	try {
+		const u = new URL(url);
+		const hidden = u.username || u.password || u.search || (u.pathname && u.pathname !== '/');
+		return hidden ? `${u.protocol}//${u.host}/[redacted]` : `${u.protocol}//${u.host}`;
+	} catch {
+		return '[unparseable url]';
+	}
+}
+
 export class RpcError extends Error {
 	/**
 	 * @param {string} message

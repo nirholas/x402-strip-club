@@ -51,8 +51,15 @@
  * @property {(q?: { limit?: number, dancer?: string|null }) => Promise<TipRecord[]>} listTips  newest first
  * @property {(q?: { since?: Date|null }) => Promise<Array<{ dancer: string, total_atomics: string, tip_count: number }>>} tipTotals  only dancers with tips
  * @property {(payer: string) => Promise<number>} countTipsByPayer
- * @property {(p: { signature: string, route: string, payer?: string|null, amount_atomics?: string|null, network?: string|null }) => Promise<{ reserved: boolean, payment: PaymentRecord }>} reservePayment
- *   atomic insert-if-absent: exactly one concurrent caller gets reserved:true
+ * @property {(p: { signature: string, route: string, payer?: string|null, amount_atomics?: string|null, network?: string|null,
+ *   exclusivePayer?: boolean, staleBefore?: Date|null }) => Promise<{ reserved: boolean, payment: PaymentRecord|null, busy?: boolean }>} reservePayment
+ *   atomic insert-if-absent: exactly one concurrent caller gets reserved:true.
+ *   A signature already on file answers { reserved: false, payment }. With
+ *   exclusivePayer, a payer that already has another `pending` payment
+ *   (updated at or after staleBefore, when given) answers { reserved: false,
+ *   payment: null, busy: true }: sponsored settlements run one at a time per
+ *   wallet so a wallet cannot have many transactions in flight that each
+ *   pass simulation alone and fail on chain at the sponsor's expense.
  * @property {(signature: string) => Promise<PaymentRecord|null>} getPayment
  * @property {(signature: string, from: PaymentStatus|PaymentStatus[], to: PaymentStatus) => Promise<boolean>} updatePaymentStatus  compare-and-set
  * @property {(signature: string, status?: PaymentStatus) => Promise<boolean>} releasePayment  delete a reservation still in `status` (never sent, so safe to retry)

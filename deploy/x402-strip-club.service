@@ -21,7 +21,8 @@ Environment=NODE_ENV=production
 ExecStart=/usr/bin/node server/index.mjs
 Restart=on-failure
 RestartSec=3
-TimeoutStopSec=20
+# The server drains for up to 70 s so a payment mid-settlement can confirm.
+TimeoutStopSec=80
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

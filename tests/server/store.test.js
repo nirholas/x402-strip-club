@@ -1,6 +1,7 @@
 // The store contract (server/store/index.mjs), run against the memory store
-// and, when TEST_DATABASE_URL points at a scratch Postgres database, the
-// Postgres store too. Both must answer identically.
+// and, when CLUB_TEST_DATABASE_URL (CI) or TEST_DATABASE_URL points at a
+// scratch Postgres database, the Postgres store too. Both must answer
+// identically.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -23,11 +24,12 @@ const tip = (n, extra = {}) => ({
 	...extra,
 });
 
+const DATABASE_URL = process.env.CLUB_TEST_DATABASE_URL || process.env.TEST_DATABASE_URL;
 const targets = [['memory', async () => createMemoryStore()]];
-if (process.env.TEST_DATABASE_URL) {
+if (DATABASE_URL) {
 	targets.push(['postgres', async () => {
 		const { createPostgresStore } = await import('../../server/store/postgres.mjs');
-		return createPostgresStore({ url: process.env.TEST_DATABASE_URL });
+		return createPostgresStore({ url: DATABASE_URL });
 	}]);
 }
 
@@ -79,6 +81,36 @@ describe.each(targets)('%s store', (_kind, make) => {
 		await store.reservePayment({ signature: other, route: 'cover' });
 		expect(await store.releasePayment(other)).toBe(true);
 		expect(await store.getPayment(other)).toBeNull();
+	});
+
+	it('exclusivePayer: one pending payment per payer, other payers and stale rows do not block', async () => {
+		const payer = `payer-${Math.random()}`;
+		const sig = (n) => `ex-${n}-${payer}`;
+		const first = await store.reservePayment({ signature: sig(1), route: 'tip', payer, exclusivePayer: true });
+		expect(first.reserved).toBe(true);
+		const [a, b] = await Promise.all([
+			store.reservePayment({ signature: sig(2), route: 'tip', payer, exclusivePayer: true }),
+			store.reservePayment({ signature: sig(3), route: 'tip', payer, exclusivePayer: true }),
+		]);
+		expect(a).toEqual({ reserved: false, payment: null, busy: true });
+		expect(b.busy).toBe(true);
+		// a replay of the in-flight signature is still reported as that payment
+		const again = await store.reservePayment({ signature: sig(1), route: 'tip', payer, exclusivePayer: true });
+		expect(again.reserved).toBe(false);
+		expect(again.payment.status).toBe('pending');
+		// without the flag (self-paid) nothing blocks
+		expect((await store.reservePayment({ signature: sig(4), route: 'tip', payer })).reserved).toBe(true);
+		await store.releasePayment(sig(4));
+		// a pending row older than staleBefore does not count
+		const later = new Date(Date.now() + 60_000);
+		expect((await store.reservePayment({ signature: sig(5), route: 'tip', payer, exclusivePayer: true, staleBefore: later })).reserved).toBe(true);
+		await store.releasePayment(sig(5));
+		// once it settles the payer is free again
+		expect(await store.updatePaymentStatus(sig(1), 'pending', 'settled')).toBe(true);
+		expect((await store.reservePayment({ signature: sig(6), route: 'tip', payer, exclusivePayer: true })).reserved).toBe(true);
+		// a released reservation frees the payer too
+		expect(await store.releasePayment(sig(6))).toBe(true);
+		expect((await store.reservePayment({ signature: sig(7), route: 'tip', payer, exclusivePayer: true })).reserved).toBe(true);
 	});
 
 	it('bans', async () => {

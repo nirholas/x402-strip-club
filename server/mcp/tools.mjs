@@ -271,6 +271,15 @@ export class SpendCapError extends Error {
  * or SOLANA_PRIVATE_KEY (base58 secret, or a JSON byte array).
  * @returns {Promise<{ secretKey: Uint8Array, publicKey: string, source: string } | null>}
  */
+function parseKeyBytes(text, source) {
+	// JSON.parse puts the offending text in its message; this text is a secret.
+	try {
+		return Uint8Array.from(JSON.parse(text));
+	} catch {
+		throw new Error(`${source}: not a JSON array of byte values`);
+	}
+}
+
 export async function loadPayerFromEnv(env = process.env) {
 	const path = String(env.X402_STRIP_CLUB_KEYPAIR ?? '').trim();
 	const raw = String(env.SOLANA_PRIVATE_KEY ?? '').trim();
@@ -282,11 +291,11 @@ export async function loadPayerFromEnv(env = process.env) {
 		const { homedir } = await import('node:os');
 		const { resolve } = await import('node:path');
 		const file = path.startsWith('~/') ? resolve(homedir(), path.slice(2)) : resolve(path);
-		bytes = Uint8Array.from(JSON.parse(await readFile(file, 'utf8')));
 		source = `X402_STRIP_CLUB_KEYPAIR (${file})`;
+		bytes = parseKeyBytes(await readFile(file, 'utf8'), source);
 	} else if (raw.startsWith('[')) {
-		bytes = Uint8Array.from(JSON.parse(raw));
 		source = 'SOLANA_PRIVATE_KEY (JSON)';
+		bytes = parseKeyBytes(raw, source);
 	} else {
 		const { decodeBase58 } = await import('../base58.mjs');
 		bytes = decodeBase58(raw);

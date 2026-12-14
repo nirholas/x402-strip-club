@@ -155,9 +155,8 @@ export const FAST_SETTLE = { pollMs: 1, resendMs: 5, timeoutMs: 300 };
  * createApp on 127.0.0.1:0 with an in-memory store.
  * @returns {Promise<{ base: string, app: any, store: any, rpc: any, config: any, close: () => Promise<void> }>}
  */
-export async function startApp({ env = {}, configOverrides = {}, rpc = fakeRpc(), settle = FAST_SETTLE, serveStatic = false } = {}) {
+export async function startApp({ env = {}, configOverrides = {}, rpc = fakeRpc(), settle = FAST_SETTLE, serveStatic = false, store = createMemoryStore() } = {}) {
 	const config = makeConfig(env, configOverrides);
-	const store = createMemoryStore();
 	await store.init();
 	const app = createApp({ config, store, solana: rpc, settle, serveStatic });
 	const server = createServer((req, res) => app.handle(req, res));

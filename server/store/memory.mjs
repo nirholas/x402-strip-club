@@ -25,6 +25,19 @@ export function createMemoryStore({ now = () => Date.now() } = {}) {
 	const visits = new Map();
 	/** @type {Map<string, import('./index.mjs').PaymentRecord>} */
 	const payments = new Map();
+	/** @type {Map<string, Set<string>>} payer → signatures in `pending`, kept in step with `payments` */
+	const pendingByPayer = new Map();
+	const trackPending = (p, on) => {
+		if (!p.payer) return;
+		let set = pendingByPayer.get(p.payer);
+		if (on) {
+			if (!set) pendingByPayer.set(p.payer, (set = new Set()));
+			set.add(p.signature);
+		} else if (set) {
+			set.delete(p.signature);
+			if (!set.size) pendingByPayer.delete(p.payer);
+		}
+	};
 	/** @type {Map<string, import('./index.mjs').BanRecord>} */
 	const bans = new Map();
 	const events = new EventEmitter();
@@ -37,6 +50,7 @@ export function createMemoryStore({ now = () => Date.now() } = {}) {
 		for (const [sig, p] of payments) {
 			if (Date.parse(p.created_at) >= cutoff) break; // insertion order = age order
 			payments.delete(sig);
+			trackPending(p, false);
 		}
 	}
 
@@ -108,16 +122,24 @@ export function createMemoryStore({ now = () => Date.now() } = {}) {
 			return payer ? visits.get(payer) ?? 0 : 0;
 		},
 
-		async reservePayment({ signature, route, payer = null, amount_atomics = null, network = null }) {
+		async reservePayment({ signature, route, payer = null, amount_atomics = null, network = null, exclusivePayer = false, staleBefore = null }) {
 			prunePayments();
 			const existing = payments.get(signature);
 			if (existing) return { reserved: false, payment: { ...existing } };
+			if (exclusivePayer && payer) {
+				const cutoff = staleBefore ? staleBefore.getTime() : -Infinity;
+				for (const sig of pendingByPayer.get(payer) ?? []) {
+					if (Date.parse(payments.get(sig).updated_at) >= cutoff) return { reserved: false, payment: null, busy: true };
+				}
+			}
 			const ts = iso(now());
-			payments.set(signature, {
+			const record = {
 				signature, route, payer, amount_atomics: amount_atomics == null ? null : String(amount_atomics),
 				network, status: 'pending', created_at: ts, updated_at: ts,
-			});
-			return { reserved: true, payment: { ...payments.get(signature) } };
+			};
+			payments.set(signature, record);
+			trackPending(record, true);
+			return { reserved: true, payment: { ...record } };
 		},
 
 		async getPayment(signature) {
@@ -131,6 +153,7 @@ export function createMemoryStore({ now = () => Date.now() } = {}) {
 			if (!p || !allowed.includes(p.status)) return false;
 			p.status = to;
 			p.updated_at = iso(now());
+			trackPending(p, to === 'pending');
 			return true;
 		},
 
@@ -138,6 +161,7 @@ export function createMemoryStore({ now = () => Date.now() } = {}) {
 			const p = payments.get(signature);
 			if (!p || p.status !== status) return false;
 			payments.delete(signature);
+			trackPending(p, false);
 			return true;
 		},
 

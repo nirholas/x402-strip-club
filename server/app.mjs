@@ -23,7 +23,7 @@ import { SseHub } from './sse.mjs';
 import { createStaticHandler } from './static.mjs';
 import { encodeCheckout, prepareCheckout } from './x402/checkout.mjs';
 import { acceptFor, COVER_PATH, encodeHeader, isCharged, paymentRequired, priceFor, TIP_PATH } from './x402/requirements.mjs';
-import { recheckPayment, settlePayment } from './x402/settle.mjs';
+import { recheckPayment, SETTLE_DEFAULTS, settlePayment } from './x402/settle.mjs';
 import { decodePaymentPayload, PaymentError, verifyPayment } from './x402/verify.mjs';
 
 /** Read-only methods the browser checkout may call through /api/solana-rpc. */
@@ -121,13 +121,21 @@ export function createApp({
 	// ── x402 ─────────────────────────────────────────────────────────────
 
 	const paymentFailed = (code) => metrics.inc('payments_failed_total', { reason: code });
+	// A `pending` reservation older than any settlement can run belongs to a
+	// process that died mid-settle (crash, forced exit, a lost DB write). It
+	// is resumed like a timeout instead of blocking the payment forever.
+	const stalePendingMs = (settleOptions.timeoutMs ?? SETTLE_DEFAULTS.timeoutMs) + 60_000;
 
 	function send402(ctx, kind, err) {
 		const status = err?.status ?? 402;
 		const body = paymentRequired(config, { kind, url: ctx.resourceUrl, error: err?.code ?? 'payment_required', message: err?.message });
 		const headers = { 'PAYMENT-REQUIRED': encodeHeader(body) };
-		if (status === 503) headers['Retry-After'] = '2';
-		sendJson(ctx.req, ctx.res, status, { ok: false, ...body }, headers);
+		if (status === 503 || status === 429) headers['Retry-After'] = '2';
+		// Machine-readable twin of the message: the outcome is not known yet,
+		// and the buyer should repeat the request with the SAME payment header
+		// (not sign a new one) to learn it.
+		const extra = err?.retrySamePayment ? { retrySamePayment: true } : {};
+		sendJson(ctx.req, ctx.res, status, { ok: false, ...body, ...extra }, headers);
 	}
 
 	/**
@@ -184,22 +192,39 @@ export function createApp({
 	/** Reserve the signature, settle it, record the outcome. Throws PaymentError. */
 	async function settleOnce(kind, verified) {
 		const { signature } = verified;
-		const { reserved, payment } = await store.reservePayment({
+		const staleBefore = new Date(Date.now() - stalePendingMs);
+		const { reserved, payment, busy } = await store.reservePayment({
 			signature, route: kind, payer: verified.payer, amount_atomics: verified.amount, network: config.caip2,
+			// The sponsor pays the fee of every transaction that lands, failed or
+			// not: one settlement in flight per wallet, so each is simulated
+			// against the balance the previous one left.
+			exclusivePayer: verified.sponsored, staleBefore,
 		});
+		if (busy) {
+			throw new PaymentError('payment_in_progress', 'Another payment from this wallet is still settling. Retry in a few seconds.', 429);
+		}
 		if (!reserved) {
 			// A payment that timed out may have landed since: the buyer retries the
 			// same request with the same payment and gets the resource if it did.
 			if (payment.status === 'timeout' && payment.route === kind) return resumeTimedOut(verified);
-			throw new PaymentError('replayed', payment.status === 'pending'
-				? 'This payment is already being settled.'
-				: 'This payment was already used. Sign a new transaction.');
+			if (payment.status === 'pending' && payment.route === kind && Date.parse(payment.updated_at) < staleBefore.getTime()
+				&& (await store.updatePaymentStatus(signature, 'pending', 'timeout'))) {
+				logger.warn('resuming a stale pending payment', { signature, since: payment.updated_at });
+				return resumeTimedOut(verified);
+			}
+			if (payment.status === 'pending') {
+				throw Object.assign(new PaymentError('replayed', 'This payment is already being settled.'), { retrySamePayment: true });
+			}
+			throw new PaymentError('replayed', 'This payment was already used. Sign a new transaction.');
 		}
 		try {
 			await settlePayment({ rpc, verified, logger, ...settleOptions });
 		} catch (err) {
 			if (err instanceof PaymentError) {
-				if (!err.sent) await store.releasePayment(signature, 'pending');
+				// Never sent and never sendable (already on chain): close it, so a
+				// retry is answered from the store without another simulation.
+				if (!err.sent && err.final) await store.updatePaymentStatus(signature, 'pending', 'failed');
+				else if (!err.sent) await store.releasePayment(signature, 'pending');
 				else await store.updatePaymentStatus(signature, 'pending', err.final ? 'failed' : 'timeout');
 			} else {
 				await store.updatePaymentStatus(signature, 'pending', 'timeout').catch(() => {});
@@ -247,26 +272,30 @@ export function createApp({
 	// ── routes ───────────────────────────────────────────────────────────
 
 	async function recordTip(ticket) {
+		const row = {
+			ticket_id: ticket.ticketId,
+			dancer: ticket.dancer,
+			dance: ticket.dance,
+			clip: ticket.clip,
+			label: ticket.label,
+			payer: ticket.payer,
+			network: ticket.network,
+			amount_atomics: ticket.amountAtomics,
+			asset: ticket.asset,
+			transaction: ticket.transaction,
+			started_at: ticket.startsAt,
+			ends_at: ticket.endsAt,
+			demo: ticket.demo === true,
+		};
 		try {
-			await store.insertTip({
-				ticket_id: ticket.ticketId,
-				dancer: ticket.dancer,
-				dance: ticket.dance,
-				clip: ticket.clip,
-				label: ticket.label,
-				payer: ticket.payer,
-				network: ticket.network,
-				amount_atomics: ticket.amountAtomics,
-				asset: ticket.asset,
-				transaction: ticket.transaction,
-				started_at: ticket.startsAt,
-				ends_at: ticket.endsAt,
-				demo: ticket.demo === true,
-			});
+			await store.insertTip(row);
 			metrics.inc('tips_total');
 		} catch (err) {
 			// The buyer has paid and gets the dance; the ledger row is what failed.
+			// The room still has to see it: the live stream normally comes from
+			// the store, so announce it here.
 			logger.error('tip settled but could not be recorded', { ticketId: ticket.ticketId, transaction: ticket.transaction, err });
+			hub.broadcast('tip', tipRow({ ...row, created_at: new Date().toISOString() }));
 		}
 	}
 

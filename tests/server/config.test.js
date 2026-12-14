@@ -88,6 +88,10 @@ describe('loadConfig', () => {
 		bad[40] ^= 1;
 		expect(problemsOf({ CLUB_FEE_PAYER_KEY: JSON.stringify(bad) }).join()).toMatch(/corrupt/);
 		expect(problemsOf({ CLUB_FEE_PAYER_KEY: '/no/such/file.json' }).join()).toMatch(/CLUB_FEE_PAYER_KEY/);
+		// a malformed secret is reported without echoing any of it
+		const leaked = problemsOf({ CLUB_FEE_PAYER_KEY: '[12,34,56,TOPSECRETKEYMATERIAL]' }).join();
+		expect(leaked).toMatch(/not a JSON array/);
+		expect(leaked).not.toMatch(/TOPSECRET|56/);
 	});
 
 	it('takes dancer names from CLUB_DANCERS', () => {

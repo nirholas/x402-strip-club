@@ -124,16 +124,35 @@ export async function createPostgresStore({ url, logger, migrate = true, max = 1
 			return r?.n ?? 0;
 		},
 
-		async reservePayment({ signature, route, payer = null, amount_atomics = null, network = null }) {
-			const inserted = await sql`
+		async reservePayment({ signature, route, payer = null, amount_atomics = null, network = null, exclusivePayer = false, staleBefore = null }) {
+			const insert = (q) => q`
 				insert into club_payments (signature, route, payer, amount_atomics, network, status)
 				values (${signature}, ${route}, ${payer}, ${amount_atomics}, ${network}, 'pending')
 				on conflict (signature) do nothing
 				returning *
 			`;
-			if (inserted[0]) return { reserved: true, payment: shapePayment(inserted[0]) };
-			const [existing] = await sql`select * from club_payments where signature = ${signature}`;
-			return { reserved: false, payment: shapePayment(existing) };
+			const existingRow = async (q) => (await q`select * from club_payments where signature = ${signature}`)[0];
+			if (!exclusivePayer || !payer) {
+				const [row] = await insert(sql);
+				if (row) return { reserved: true, payment: shapePayment(row) };
+				return { reserved: false, payment: shapePayment(await existingRow(sql)) };
+			}
+			// One pending settlement per payer across every instance: a
+			// transaction-scoped advisory lock on the payer serialises the
+			// check-then-insert (namespace 4021 keeps it apart from other locks).
+			return sql.begin(async (tx) => {
+				await tx`select pg_advisory_xact_lock(4021, hashtext(${payer}))`;
+				const known = await existingRow(tx);
+				if (known) return { reserved: false, payment: shapePayment(known) };
+				const [busy] = await tx`
+					select 1 from club_payments
+					where payer = ${payer} and status = 'pending' and updated_at >= ${staleBefore ?? new Date(0)}
+					limit 1
+				`;
+				if (busy) return { reserved: false, payment: null, busy: true };
+				const [row] = await insert(tx);
+				return row ? { reserved: true, payment: shapePayment(row) } : { reserved: false, payment: shapePayment(await existingRow(tx)) };
+			});
 		},
 
 		async getPayment(signature) {

@@ -46,13 +46,15 @@ function session(args, env = {}) {
 	};
 }
 
-describe('bin/mcp.mjs over stdio', () => {
+// Each test spawns Node; on a loaded machine process start-up alone can pass
+// vitest's 5 s default, which says nothing about the server.
+describe('bin/mcp.mjs over stdio', { timeout: 30_000 }, () => {
 	let t;
 	let s;
 	beforeAll(async () => {
 		t = await startApp();
 		s = session(['--url', t.base]);
-	});
+	}, 30_000);
 	afterAll(async () => {
 		s.child.kill();
 		await t.close();
@@ -78,7 +80,7 @@ describe('bin/mcp.mjs over stdio', () => {
 	});
 });
 
-describe('bin/mcp.mjs flags', () => {
+describe('bin/mcp.mjs flags', { timeout: 30_000 }, () => {
 	it('--help and --version', () => {
 		const help = spawnSync(process.execPath, [BIN, '--help'], { encoding: 'utf8' });
 		expect(help.status).toBe(0);
@@ -88,7 +90,7 @@ describe('bin/mcp.mjs flags', () => {
 	});
 
 	it('exits when stdin closes', () => {
-		const r = spawnSync(process.execPath, [BIN, '--url', 'http://127.0.0.1:9'], { input: '{"jsonrpc":"2.0","id":1,"method":"ping"}\n', encoding: 'utf8', timeout: 10_000 });
+		const r = spawnSync(process.execPath, [BIN, '--url', 'http://127.0.0.1:9'], { input: '{"jsonrpc":"2.0","id":1,"method":"ping"}\n', encoding: 'utf8', timeout: 25_000 });
 		expect(r.status).toBe(0);
 		expect(JSON.parse(r.stdout.trim())).toEqual({ jsonrpc: '2.0', id: 1, result: {} });
 	});

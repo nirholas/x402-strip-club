@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 
 import { createMcpServer, LATEST_PROTOCOL_VERSION, validateArgs } from '../../server/mcp/protocol.mjs';
-import { buildSvmPayment, createClubClient, createSpendLedger, isUsdcAccept, pickAccept, TOOL_NAMES } from '../../server/mcp/tools.mjs';
+import { buildSvmPayment, createClubClient, createSpendLedger, isUsdcAccept, loadPayerFromEnv, pickAccept, TOOL_NAMES } from '../../server/mcp/tools.mjs';
 import { fakeClubFetch, PAY_TO } from './_fake-club.js';
 
 function server({ mode = 'three.ws', calls = [], ...rest } = {}) {
@@ -281,6 +281,14 @@ describe('helpers', () => {
 	it('pickAccept prefers the network USDC mint', () => {
 		expect(pickAccept({ accepts: [{ scheme: 'exact', network: 'eip155:8453', asset: '0x', amount: '1' }] })).toBeNull();
 		expect(pickAccept({ accepts: [{ scheme: 'exact', network: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1', asset: '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU', amount: '1000' }] }).amount).toBe('1000');
+	});
+
+	it('loadPayerFromEnv reports a malformed key without echoing it', async () => {
+		const err = await loadPayerFromEnv({ SOLANA_PRIVATE_KEY: '[1,2,TOPSECRETKEYMATERIAL]' }).catch((e) => e);
+		expect(err.message).toMatch(/not a JSON array/);
+		expect(err.message).not.toMatch(/TOPSECRET/);
+		const seed = await loadPayerFromEnv({ SOLANA_PRIVATE_KEY: JSON.stringify(Array(32).fill(3)) });
+		expect(seed.secretKey).toHaveLength(64);
 	});
 
 	it('spend ledger enforces per-call and per-session caps', () => {

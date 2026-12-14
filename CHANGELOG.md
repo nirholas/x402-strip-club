@@ -6,7 +6,44 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- The stdio MCP payer and `examples/tip-agent.mjs` pay only Circle USDC on
+  mainnet or devnet (exact mint, 6 decimals). Before, an accept merely
+  labelled "USDC" by a hostile club could make the agent sign a transfer of
+  another token it holds.
+- MCP spend caps count a payment once the signed transaction is handed to the
+  club, even when the club refuses it, so a club cannot keep landing payments
+  while answering 402.
+- `examples/tip-agent.mjs --use-checkout` verifies the transaction the club
+  prepared before handing it over.
+- Sponsored fees: one settlement in flight per paying wallet (new
+  `payment_in_progress`, HTTP 429, `Retry-After: 2`), so a wallet cannot
+  submit many transactions that each pass simulation and then fail on chain
+  at the sponsor's expense. A sponsored payment that sets a compute unit price
+  must also set a compute unit limit.
+- A transaction that is already on chain but was never settled by this store
+  (another instance, or the memory store after a restart) is refused as
+  `replayed` instead of delivering a second dance or door pass.
+- A malformed `CLUB_FEE_PAYER_KEY`, `SOLANA_PRIVATE_KEY` or keypair file is
+  reported without echoing any of the key; the RPC URL is logged without its
+  API key.
+
 ### Fixed
+
+- A payment left `pending` by a process that died mid-settlement is resumed on
+  retry (after the settle timeout plus a minute) instead of answering "already
+  being settled" forever.
+- 402 bodies carry `retrySamePayment: true` when the outcome is not known yet
+  and the same payment header should be sent again.
+- Graceful shutdown waits up to 70 s so a payment being settled can confirm;
+  `docker-compose.yml` and the systemd unit allow for it.
+- A paid tip whose ledger write fails still reaches the live stream.
+- The Postgres store suite runs in CI (it read a different variable than the
+  one CI sets).
+- The server warns at startup in x402 mode when it uses the memory store or
+  `CLUB_PUBLIC_URL` is unset.
+- `examples/tip-agent.mjs --dry-run` no longer books a free dance in demo mode.
 
 - Checkout never charges twice: after a signed payment is sent, a timeout, a
   dropped connection, a `settlement_timeout` that may still land or a payment

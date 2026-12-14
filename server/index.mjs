@@ -15,8 +15,9 @@ import { resolve } from 'node:path';
 import { createApp } from './app.mjs';
 import { ConfigError, loadConfig } from './config.mjs';
 import { createLogger } from './log.mjs';
-import { createSolanaRpc } from './solana.mjs';
+import { createSolanaRpc, redactUrl } from './solana.mjs';
 import { createStore } from './store/index.mjs';
+import { SETTLE_DEFAULTS } from './x402/settle.mjs';
 import { ataOf } from './x402/verify.mjs';
 
 const USAGE = `x402 Strip Club server
@@ -40,7 +41,11 @@ directory). With nothing set it runs in demo mode on port 8787.
 Full reference: docs/configuration.md
 `;
 
-const SHUTDOWN_GRACE_MS = 10_000;
+// Long enough for a payment mid-settlement to confirm (SETTLE_DEFAULTS.timeoutMs)
+// rather than be cut off after the buyer's transaction was sent. Give the
+// process manager at least this much (docker compose stop_grace_period,
+// systemd TimeoutStopSec) or it kills the process first.
+const SHUTDOWN_GRACE_MS = SETTLE_DEFAULTS.timeoutMs + 10_000;
 
 async function main() {
 	const args = process.argv.slice(2);
@@ -122,7 +127,15 @@ async function main() {
 		feeSponsor: config.feePayer?.publicKey ?? null,
 		version: config.version,
 	});
-	if (config.payments === 'x402') preflight(config, solana, logger);
+	if (config.payments === 'x402') {
+		if (store.kind === 'memory') {
+			logger.warn('x402 payments with the in-memory store: replay protection lives in this process only. Run exactly one instance, and know that a restart forgets which payments were settled (set DATABASE_URL for production)');
+		}
+		if (!config.publicUrl) {
+			logger.warn('CLUB_PUBLIC_URL is not set: payment requirements and discovery documents take their URLs from the request Host header. Set it to the public https origin');
+		}
+		preflight(config, solana, logger);
+	}
 
 	let stopping = false;
 	const shutdown = async (signal) => {
@@ -168,7 +181,7 @@ async function preflight(config, solana, logger) {
 			}
 		}
 	} catch (err) {
-		logger.warn('could not reach SOLANA_RPC_URL at startup; payments will fail until it answers', { rpc: config.rpcUrl, err: err.message });
+		logger.warn('could not reach SOLANA_RPC_URL at startup; payments will fail until it answers', { rpc: redactUrl(config.rpcUrl), err: err.message });
 	}
 }
 

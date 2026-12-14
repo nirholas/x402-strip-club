@@ -9,6 +9,8 @@ services:
     build: .
     image: x402-strip-club:latest
     restart: unless-stopped
+    # The server drains for up to 70 s so a payment mid-settlement can confirm.
+    stop_grace_period: 75s
     env_file:
       - path: .env
         required: false

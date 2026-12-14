@@ -89,7 +89,10 @@ export function parseFeePayerKey(raw, problems) {
 			return null;
 		}
 	} catch (err) {
-		problems.push(`CLUB_FEE_PAYER_KEY: could not read a keypair from ${source === raw ? 'the value' : `"${source}"`} (${err.message})`);
+		// JSON.parse quotes the input in its message, and the input is a secret
+		// key: name the kind of failure, never echo the text.
+		const why = err instanceof SyntaxError ? 'not a JSON array of byte values' : err.code ? `${err.code}` : 'unreadable';
+		problems.push(`CLUB_FEE_PAYER_KEY: could not read a keypair from ${source === raw ? 'the value' : `"${source}"`} (${why})`);
 		return null;
 	}
 	if (bytes.length !== 64 && bytes.length !== 32) {

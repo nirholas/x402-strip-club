@@ -24,6 +24,8 @@ export const SETTLE_DEFAULTS = Object.freeze({ timeoutMs: 60_000, resendMs: 2_00
 function tag(err, { sent, final = false }) {
 	err.sent = sent;
 	err.final = final;
+	// Sent but unresolved: retrying with the same payment rechecks the chain.
+	if (sent && !final) err.retrySamePayment = true;
 	return err;
 }
 
@@ -96,12 +98,16 @@ export async function settlePayment({
 			throw tag(new PaymentError('rpc_unavailable', `Could not simulate the payment: ${err.message}. Nothing was sent; try again.`, 503), { sent: false });
 		}
 		if (sim.err) {
-			// Already on chain (a retry of a payment that landed): fall through
-			// to the status check instead of calling it a failure.
-			if (!/AlreadyProcessed/.test(errText(sim.err))) {
-				const { code, message, status } = classifyTxError(sim.err, sim.logs, { sponsored: verified.sponsored });
-				throw tag(new PaymentError(code, message, status), { sent: false });
+			// Already on chain, yet this club holds no record of settling it (a
+			// payment this club sent and lost track of is resumed without
+			// simulating). It landed through someone else: another instance
+			// with its own store, a restart of the memory store, or the buyer.
+			// Settling it here would deliver a second resource for one payment.
+			if (/AlreadyProcessed/.test(errText(sim.err))) {
+				throw tag(new PaymentError('replayed', 'This transaction is already on chain and was used before. Sign a new payment.'), { sent: false, final: true });
 			}
+			const { code, message, status } = classifyTxError(sim.err, sim.logs, { sponsored: verified.sponsored });
+			throw tag(new PaymentError(code, message, status), { sent: false });
 		}
 	}
 
@@ -148,7 +154,7 @@ export async function settlePayment({
 			if (!valid) {
 				const late = await check(true);
 				if (late) return late;
-				throw tag(new PaymentError('settlement_timeout', 'The transaction expired before it confirmed. Nothing was charged; request a fresh 402 and pay again.'), { sent: true });
+				throw tag(new PaymentError('settlement_timeout', 'The transaction\'s blockhash expired before it was seen confirmed, so it can no longer land. Retry the same request once to have the club check again, or request a fresh 402 and pay again.'), { sent: true });
 			}
 			await send();
 			lastSend = now();

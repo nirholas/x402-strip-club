@@ -9,7 +9,8 @@ import { encodeBase58 } from '../../server/base58.mjs';
 import { decodeHeader } from '../../server/x402/requirements.mjs';
 import { verifyEd25519 } from '../../server/x402/ed25519.mjs';
 import { NETWORKS } from '../../shared/networks.js';
-import { FEE_PAYER, PAY_TO, buildPaymentTx, call, paymentHeader, startApp, x402Env } from './_helpers.js';
+import { createMemoryStore } from '../../server/store/memory.mjs';
+import { FEE_PAYER, PAY_TO, buildPaymentTx, call, openStream, paymentHeader, startApp, x402Env } from './_helpers.js';
 
 const TIP = '/api/x402/dance-tip?dancer=1&dance=rumba';
 
@@ -73,6 +74,7 @@ describe('x402, self-paid fees', () => {
 		const again = await pay(t, TIP, paymentHeader(tx, t.accept('tip')));
 		expect(again.status).toBe(402);
 		expect(again.body.error).toBe('replayed');
+		expect(again.body.retrySamePayment).toBeUndefined();
 		expect(decodeHeader(again.headers.get('payment-required')).error).toBe('replayed');
 		expect(t.rpc.calls.sendRaw).toHaveLength(1);
 		expect(t.app.metrics.get('payments_failed_total', { reason: 'replayed' })).toBe(1);
@@ -142,6 +144,7 @@ describe('x402, self-paid fees', () => {
 		const r = await pay(t, TIP, header);
 		expect(r.status).toBe(402);
 		expect(r.body.error).toBe('settlement_timeout');
+		expect(r.body.retrySamePayment).toBe(true);
 		expect((await call(t.base, '/api/club/tips')).body.tips).toHaveLength(0);
 
 		t.rpc.state.confirmAfterSends = 0; // it landed after all
@@ -161,6 +164,28 @@ describe('x402, self-paid fees', () => {
 		const retry = await pay(t, TIP, header);
 		expect(retry.body.error).toBe('settlement_timeout');
 		expect((await pay(t, TIP, header)).body.error).toBe('replayed');
+	});
+
+	it('a transaction already on chain but unknown to this store is a replay, not a second dance', async () => {
+		// e.g. a second instance with its own memory store, or this one after a restart
+		t.rpc.state.simErr = 'AlreadyProcessed';
+		const tx = buildPaymentTx({ buyer, accept: t.accept('tip') });
+		const header = paymentHeader(tx, t.accept('tip'));
+		const r = await pay(t, TIP, header);
+		expect(r.status).toBe(402);
+		expect(r.body.error).toBe('replayed');
+		expect(t.rpc.calls.sendRaw).toHaveLength(0);
+		expect((await t.store.getPayment(encodeBase58(tx.signatures[0]))).status).toBe('failed');
+		expect((await call(t.base, '/api/club/tips')).body.tips).toHaveLength(0);
+		// answered from the store next time, without asking the chain again
+		expect((await pay(t, TIP, header)).body.error).toBe('replayed');
+		expect(t.rpc.calls.simulate).toHaveLength(1);
+	});
+
+	it('self-paid payments from one wallet may settle side by side', async () => {
+		await t.store.reservePayment({ signature: 'other-in-flight', route: 'tip', payer: buyer.publicKey.toBase58() });
+		const tx = buildPaymentTx({ buyer, accept: t.accept('tip') });
+		expect((await pay(t, TIP, paymentHeader(tx, t.accept('tip')))).status).toBe(200);
 	});
 
 	it('concurrent submissions of one payment settle once', async () => {
@@ -216,6 +241,25 @@ describe('x402, sponsored fees', () => {
 		const msg = sent.message.serialize();
 		expect(verifyEd25519(msg, sent.signatures[0], FEE_PAYER.publicKey.toBytes())).toBe(true);
 		expect(verifyEd25519(msg, sent.signatures[1], buyer.publicKey.toBytes())).toBe(true);
+	});
+
+	it('settles one payment per wallet at a time, so the sponsor never pays for a pile of doomed transactions', async () => {
+		await t.store.reservePayment({ signature: 'other-in-flight', route: 'tip', payer: buyer.publicKey.toBase58(), exclusivePayer: true });
+		const accept = t.accept('tip');
+		const header = paymentHeader(buildPaymentTx({ buyer, accept }), accept);
+		const r = await pay(t, TIP, header);
+		expect(r.status).toBe(429);
+		expect(r.body.error).toBe('payment_in_progress');
+		expect(r.headers.get('retry-after')).toBe('2');
+		expect(t.rpc.calls.simulate).toHaveLength(0);
+		expect(t.rpc.calls.sendRaw).toHaveLength(0);
+		// once the other one settles the same payment goes through
+		await t.store.updatePaymentStatus('other-in-flight', 'pending', 'settled');
+		expect((await pay(t, TIP, header)).status).toBe(200);
+		// another wallet was never blocked
+		const other = Keypair.generate();
+		await t.store.reservePayment({ signature: 'other-2', route: 'tip', payer: buyer.publicKey.toBase58() });
+		expect((await pay(t, TIP, paymentHeader(buildPaymentTx({ buyer: other, accept }), accept))).status).toBe(200);
 	});
 
 	it('refuses a payment that names the sponsor in an instruction', async () => {
@@ -293,6 +337,67 @@ describe('x402 checkout, self-paid', () => {
 			expect(pass.status).toBe(200);
 			expect(pass.body).toMatchObject({ admitted: true, tier: 'newcomer', visits: 0 });
 		} finally {
+			await t.close();
+		}
+	});
+});
+
+describe('x402, recovery', () => {
+	const buyer = Keypair.generate();
+
+	it('resumes a payment left pending by a process that died mid-settlement', async () => {
+		let clock = Date.now() - 10 * 60_000;
+		const store = createMemoryStore({ now: () => clock });
+		const t = await startApp({ env: x402Env(), store });
+		try {
+			const tx = buildPaymentTx({ buyer, accept: t.accept('tip') });
+			const header = paymentHeader(tx, t.accept('tip'));
+			const sig = encodeBase58(tx.signatures[0]);
+			// ten minutes ago a process reserved and sent it, then crashed
+			await store.reservePayment({ signature: sig, route: 'tip', payer: buyer.publicKey.toBase58(), amount_atomics: '1000' });
+			clock = Date.now();
+			t.rpc.state.confirmAfterSends = 0; // it landed
+			const r = await pay(t, TIP, header);
+			expect(r.status).toBe(200);
+			expect(r.body.transaction).toBe(sig);
+			expect((await store.getPayment(sig)).status).toBe('settled');
+			expect(t.rpc.calls.simulate).toHaveLength(0);
+			expect((await pay(t, TIP, header)).body.error).toBe('replayed');
+		} finally {
+			await t.close();
+		}
+	});
+
+	it('a fresh pending payment is still "already being settled"', async () => {
+		const t = await startApp({ env: x402Env() });
+		try {
+			const tx = buildPaymentTx({ buyer, accept: t.accept('tip') });
+			await t.store.reservePayment({ signature: encodeBase58(tx.signatures[0]), route: 'tip', payer: buyer.publicKey.toBase58() });
+			const r = await pay(t, TIP, paymentHeader(tx, t.accept('tip')));
+			expect(r.body.error).toBe('replayed');
+			expect(r.body.message).toMatch(/already being settled/);
+			expect(r.body.retrySamePayment).toBe(true);
+		} finally {
+			await t.close();
+		}
+	});
+
+	it('a paid tip still reaches the live stream when the ledger write fails', async () => {
+		const store = createMemoryStore();
+		store.insertTip = async () => {
+			throw new Error('database unavailable');
+		};
+		const t = await startApp({ env: x402Env(), store });
+		const stream = openStream(`${t.base}/api/club/tips/stream`);
+		try {
+			await stream.ready;
+			const tx = buildPaymentTx({ buyer, accept: t.accept('tip') });
+			const r = await pay(t, TIP, paymentHeader(tx, t.accept('tip')));
+			expect(r.status).toBe(200);
+			const ev = await stream.next('tip');
+			expect(ev.data).toMatchObject({ ticket_id: r.body.ticketId, dancer: '1', dance: 'rumba', payer: buyer.publicKey.toBase58() });
+		} finally {
+			stream.close();
 			await t.close();
 		}
 	});

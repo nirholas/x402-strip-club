@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { RpcError } from '../../server/solana.mjs';
+import { RpcError, redactUrl } from '../../server/solana.mjs';
 import { classifyTxError, recheckPayment, settlePayment } from '../../server/x402/settle.mjs';
 import { PaymentError } from '../../server/x402/verify.mjs';
 import { BLOCKHASH, fakeRpc } from './_helpers.js';
@@ -95,10 +95,14 @@ describe('settlePayment', () => {
 		expect(err.sent).toBe(false);
 	});
 
-	it('treats AlreadyProcessed in simulation as landed and confirms', async () => {
+	it('refuses a transaction simulation reports as already processed (a replay), without sending', async () => {
 		const rpc = fakeRpc();
 		rpc.state.simErr = 'AlreadyProcessed';
-		expect((await settlePayment({ rpc, verified, ...clock() })).signature).toBe('5ig');
+		const err = await settleError({ rpc, verified });
+		expect(err.code).toBe('replayed');
+		expect(err.sent).toBe(false);
+		expect(err.final).toBe(true);
+		expect(rpc.calls.sendRaw).toHaveLength(0);
 	});
 
 	it('fails final when the transaction lands with an error', async () => {
@@ -151,6 +155,16 @@ describe('settlePayment', () => {
 		const rpc = fakeRpc();
 		await settlePayment({ rpc, verified, simulate: false, ...clock() });
 		expect(rpc.calls.simulate).toEqual([]);
+	});
+});
+
+describe('redactUrl', () => {
+	it('keeps only the origin of a URL that may carry an API key', () => {
+		expect(redactUrl('https://mainnet.helius-rpc.com/?api-key=SECRET')).toBe('https://mainnet.helius-rpc.com/[redacted]');
+		expect(redactUrl('https://solana-mainnet.g.alchemy.com/v2/SECRET')).toBe('https://solana-mainnet.g.alchemy.com/[redacted]');
+		expect(redactUrl('https://user:SECRET@rpc.example.com')).toBe('https://rpc.example.com/[redacted]');
+		expect(redactUrl('https://api.devnet.solana.com')).toBe('https://api.devnet.solana.com');
+		expect(redactUrl('not a url')).not.toMatch(/not a url/);
 	});
 });
 
