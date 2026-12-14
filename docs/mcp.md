@@ -63,9 +63,13 @@ configured nothing can be paid, so the fallback is safe to explore.
 
 When it pays, it builds the transaction itself (compute budget plus one USDC
 `TransferChecked`, fee payer from `extra.feePayer` or the agent), signs it with
-the agent key and sends it as `PAYMENT-SIGNATURE`. The spend is reserved before
-signing and released if the club refuses the payment, so caps hold even with
-parallel calls. Logs go to stderr; stdout carries only JSON-RPC.
+the agent key and sends it as `PAYMENT-SIGNATURE`. It pays only Circle USDC
+(the exact mainnet or devnet mint, 6 decimals): a payment option that is merely
+labelled "USDC" with another mint is ignored. The spend is reserved before
+signing, so caps hold even with parallel calls. Once the signed transaction has
+been handed to the club it counts against the caps even if the club then refuses
+it, because the club holds a transaction it could still land; the refusal
+message says so. Logs go to stderr; stdout carries only JSON-RPC.
 
 ## The remote endpoint
 
@@ -218,7 +222,7 @@ npx @modelcontextprotocol/inspector node bin/mcp.mjs --url http://localhost:8787
 | Symptom | Fix |
 |---|---|
 | `payment_required` from `tip_dancer` | Nothing was paid: no wallet is configured, or you are on the remote endpoint. Set `X402_STRIP_CLUB_KEYPAIR` on the stdio server |
-| `spend_cap` | The price or the session total is above the caps. Raise `X402_STRIP_CLUB_MAX_USDC` / `X402_STRIP_CLUB_SESSION_MAX_USDC` deliberately |
+| `spend_cap` | The price or the session total is above the caps. Refused payments that were already handed to the club count too. Raise `X402_STRIP_CLUB_MAX_USDC` / `X402_STRIP_CLUB_SESSION_MAX_USDC` deliberately |
 | `insufficient_funds` | The agent wallet needs USDC, and a little SOL when the club does not sponsor fees |
 | `Paying needs @solana/web3.js` | You ran `bin/mcp.mjs` from a folder without `node_modules`. Use the `npx` command or `npm install` |
 | The client shows no tools | Run the command in a terminal: it should wait silently on stdin. `--help` prints options; logs go to stderr |

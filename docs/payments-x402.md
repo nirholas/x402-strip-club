@@ -116,7 +116,10 @@ Before anything touches the network, the server checks the transaction offline:
   programs are both recognised.
 - Compute budget settings are under the caps (at most 200,000 compute units and
   50,000 micro-lamports per unit), so a buyer cannot burn a sponsor's SOL on
-  priority fees.
+  priority fees. When the club sponsors fees (`CLUB_FEE_PAYER_KEY`), a
+  transaction that sets a unit price must also set a unit limit; otherwise the
+  network's default limit would raise the most the sponsor can pay
+  (`compute_budget_exceeded`). The club's checkout and the MCP server always set both.
 - The buyer's Ed25519 signature is valid.
 - When the server sponsors the fee, its fee payer appears in no instruction, so
   the transaction cannot spend the sponsor's own funds.
@@ -165,7 +168,7 @@ The tip is written to the store and broadcast to everyone in the room.
 | `wrong_recipient` | 402 | The transfer does not go to the token account of `CLUB_PAY_TO` |
 | `wrong_amount` | 402 | The amount (or decimals) is not exactly the price of this resource |
 | `disallowed_instruction` | 402 | The transaction does something besides paying, or uses address lookup tables |
-| `compute_budget_exceeded` | 402 | The compute unit limit or price is above the cap |
+| `compute_budget_exceeded` | 402 | The compute unit limit or price is above the cap, or (sponsored mode) a unit price is set without a unit limit |
 | `bad_signature` | 402 | A required signature is missing or invalid, or the signer set is wrong |
 | `fee_payer_misuse` | 402 | The fee payer is not the one the `402` asked for, or the sponsored fee payer is used by an instruction |
 | `replayed` | 402 | This transaction was already used, or is being settled right now |

@@ -638,7 +638,10 @@ Before anything touches the network, the server checks the transaction offline:
   programs are both recognised.
 - Compute budget settings are under the caps (at most 200,000 compute units and
   50,000 micro-lamports per unit), so a buyer cannot burn a sponsor's SOL on
-  priority fees.
+  priority fees. When the club sponsors fees (`CLUB_FEE_PAYER_KEY`), a
+  transaction that sets a unit price must also set a unit limit; otherwise the
+  network's default limit would raise the most the sponsor can pay
+  (`compute_budget_exceeded`). The club's checkout and the MCP server always set both.
 - The buyer's Ed25519 signature is valid.
 - When the server sponsors the fee, its fee payer appears in no instruction, so
   the transaction cannot spend the sponsor's own funds.
@@ -687,7 +690,7 @@ The tip is written to the store and broadcast to everyone in the room.
 | `wrong_recipient` | 402 | The transfer does not go to the token account of `CLUB_PAY_TO` |
 | `wrong_amount` | 402 | The amount (or decimals) is not exactly the price of this resource |
 | `disallowed_instruction` | 402 | The transaction does something besides paying, or uses address lookup tables |
-| `compute_budget_exceeded` | 402 | The compute unit limit or price is above the cap |
+| `compute_budget_exceeded` | 402 | The compute unit limit or price is above the cap, or (sponsored mode) a unit price is set without a unit limit |
 | `bad_signature` | 402 | A required signature is missing or invalid, or the signer set is wrong |
 | `fee_payer_misuse` | 402 | The fee payer is not the one the `402` asked for, or the sponsored fee payer is used by an instruction |
 | `replayed` | 402 | This transaction was already used, or is being settled right now |
@@ -1017,9 +1020,13 @@ configured nothing can be paid, so the fallback is safe to explore.
 
 When it pays, it builds the transaction itself (compute budget plus one USDC
 `TransferChecked`, fee payer from `extra.feePayer` or the agent), signs it with
-the agent key and sends it as `PAYMENT-SIGNATURE`. The spend is reserved before
-signing and released if the club refuses the payment, so caps hold even with
-parallel calls. Logs go to stderr; stdout carries only JSON-RPC.
+the agent key and sends it as `PAYMENT-SIGNATURE`. It pays only Circle USDC
+(the exact mainnet or devnet mint, 6 decimals): a payment option that is merely
+labelled "USDC" with another mint is ignored. The spend is reserved before
+signing, so caps hold even with parallel calls. Once the signed transaction has
+been handed to the club it counts against the caps even if the club then refuses
+it, because the club holds a transaction it could still land; the refusal
+message says so. Logs go to stderr; stdout carries only JSON-RPC.
 
 ## The remote endpoint
 
@@ -1172,7 +1179,7 @@ npx @modelcontextprotocol/inspector node bin/mcp.mjs --url http://localhost:8787
 | Symptom | Fix |
 |---|---|
 | `payment_required` from `tip_dancer` | Nothing was paid: no wallet is configured, or you are on the remote endpoint. Set `X402_STRIP_CLUB_KEYPAIR` on the stdio server |
-| `spend_cap` | The price or the session total is above the caps. Raise `X402_STRIP_CLUB_MAX_USDC` / `X402_STRIP_CLUB_SESSION_MAX_USDC` deliberately |
+| `spend_cap` | The price or the session total is above the caps. Refused payments that were already handed to the club count too. Raise `X402_STRIP_CLUB_MAX_USDC` / `X402_STRIP_CLUB_SESSION_MAX_USDC` deliberately |
 | `insufficient_funds` | The agent wallet needs USDC, and a little SOL when the club does not sponsor fees |
 | `Paying needs @solana/web3.js` | You ran `bin/mcp.mjs` from a folder without `node_modules`. Use the `npx` command or `npm install` |
 | The client shows no tools | Run the command in a terminal: it should wait silently on stdin. `--help` prints options; logs go to stderr |
