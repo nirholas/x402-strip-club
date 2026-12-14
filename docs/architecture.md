@@ -55,6 +55,15 @@ server to prepare the transfer, has the wallet sign it, and repeats the request
 with the signed payment. The modal lives in a shadow root so the club's styles
 cannot break it.
 
+Once a signed payment has been sent, it is never replaced by a new one until the
+server reports a final failure: a timeout, a dropped connection,
+`settlement_timeout` or `replayed` ("already being settled") offer **Check
+again**, which repeats the request with the same `PAYMENT-SIGNATURE`. `X402.pay()`
+rejects with `busy` while another checkout is open and with `wrong_network` when
+the wallet is on another network. It reports "Paid" only when the server returns
+a `PAYMENT-RESPONSE` receipt; otherwise the result is
+`{ success: true, charged: false, transaction: null }`.
+
 ## Server
 
 `server/index.mjs` reads the configuration, opens the store and starts an HTTP

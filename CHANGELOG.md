@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Documentation
+
+- Public links point at the live club, <https://three.ws/club>; doc links go to
+  the Markdown docs on GitHub.
+- Troubleshooting and architecture describe **Check again** after a timed-out
+  payment (never sign a second one), `wrong_network`, `busy` and the "nothing was
+  charged" result.
+- README: why this project, FAQ, Codespaces button; the 402 quote is described
+  as x402-mode only (a demo club books for free).
+- New `SUPPORT.md`, `ROADMAP.md`, `GEMINI.md`, YAML issue forms, a devcontainer
+  and `.editorconfig`. Agent instructions no longer reference the removed
+  `CONTRACT.md`.
+
 ## [1.0.0] - 2026-12-14
 
 First public release as **x402 Strip Club**, extracted from the club at

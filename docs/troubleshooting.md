@@ -30,12 +30,22 @@ get SOL from <https://faucet.solana.com> and USDC from <https://faucet.circle.co
 The recipient's USDC token account probably does not exist. Send any amount of
 USDC to `CLUB_PAY_TO` once, on the same network, to create it.
 
-## `settlement_timeout`
+## `settlement_timeout`, or "Your payment was sent but has not confirmed yet"
 
 The transaction did not confirm in time, usually because the RPC is rate limited
-or congested. Use your own `SOLANA_RPC_URL`. The buyer was not charged unless
-the transaction later appears on Solscan; the same signed payment cannot be
-replayed, so ask them to tip again.
+or congested. Use your own `SOLANA_RPC_URL`. The payment may still land, so do
+not sign a new one: the checkout's **Check again** button re-sends the same
+signed payment, and the server picks up where it stopped (a dance is booked once
+it confirms, and the buyer is never charged twice). Agents do the same by
+repeating the request with the same `PAYMENT-SIGNATURE`. A fresh payment is
+offered only after a final failure such as `settlement_failed` or
+`blockhash_expired`.
+
+## `wrong_network`: "… is not on Solana devnet"
+
+The wallet's account is on a different Solana network from the club. Switch the
+wallet to the club's network (Phantom: Settings → Developer Settings → Testnet
+Mode, then Solana Devnet) and try again. The checkout never pays on another network.
 
 ## The live feed does not update behind a proxy
 
