@@ -1,5 +1,5 @@
 {
-	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
 	"name": "io.github.nirholas/x402-strip-club",
 	"title": "x402 Strip Club",
 	"description": "Tip dancers in a 3D nightclub over x402 (USDC on Solana): read tips, quote prices, pay.",

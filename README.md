@@ -27,6 +27,8 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 [API](#api) ·
 [Docs](#documentation)
 
+**English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
+
 </div>
 
 <p align="center"><img src="docs/media/screenshot.png" alt="Three dancers on neon-lit stages in the 3D club, with the tip menu, live feed and leaderboard" width="90%"></p>
