@@ -37,7 +37,8 @@ docs/            user docs + tutorials (rendered to the site by scripts/build-si
 skills/          Agent Skill (x402-strip-club/SKILL.md)
 ```
 
-`CONTRACT.md` is the authoritative API and x402 flow spec. The HTTP API is the
+The API and x402 flow are specified in [docs/api.md](docs/api.md) and
+[docs/payments-x402.md](docs/payments-x402.md). The HTTP API is the
 same in three places: `server/app.mjs`, the Vite dev middleware (which mounts the
 app) and `src/static-api/` (in-browser, for the static demo). Change all three
 together.
@@ -115,3 +116,5 @@ docs, run `npm run build:llms` so `llms-full.txt` stays in sync.
 | Discovery / SEO for agents | `server/discovery.mjs`, `llms.txt`, `tests/discovery/` |
 | MCP tools | `server/mcp/tools.mjs`, `docs/mcp.md`, `tests/discovery/mcp*.test.js` |
 | Website | `scripts/build-site.mjs`, `.github/workflows/pages.yml` |
+| Launch copy, directory listings | `docs/launch/` |
+| Audit history and open items | `AGENT_LEDGER.md` |
