@@ -210,7 +210,8 @@ export function createApp({
 			exclusivePayer: verified.sponsored, staleBefore,
 		});
 		if (busy) {
-			throw new PaymentError('payment_in_progress', 'Another payment from this wallet is still settling. Retry in a few seconds.', 429);
+			// Nothing was reserved or sent for this one: the same header is still good.
+			throw Object.assign(new PaymentError('payment_in_progress', 'Another payment from this wallet is still settling. Retry in a few seconds.', 429), { retrySamePayment: true });
 		}
 		if (!reserved) {
 			// A payment that timed out may have landed since: the buyer retries the

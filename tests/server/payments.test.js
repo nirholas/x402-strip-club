@@ -250,6 +250,7 @@ describe('x402, sponsored fees', () => {
 		const r = await pay(t, TIP, header);
 		expect(r.status).toBe(429);
 		expect(r.body.error).toBe('payment_in_progress');
+		expect(r.body.retrySamePayment).toBe(true);
 		expect(r.headers.get('retry-after')).toBe('2');
 		expect(t.rpc.calls.simulate).toHaveLength(0);
 		expect(t.rpc.calls.sendRaw).toHaveLength(0);
