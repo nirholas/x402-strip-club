@@ -15,6 +15,7 @@ the HTTP 402 directly or through the bundled MCP server (stdio `bin/mcp.mjs`, St
 `CLUB_PAYMENTS=demo` by default). Node 20+ (developed on 26). Kind: app + HTTP API + MCP server.
 
 ## Done
+- [docs] 4bb6bde README "On Glama" section (listing + score badge, required backlink for awesome-mcp-servers); .github/FUNDING.yml (`github: nirholas`, Sponsors listing exists) and a sponsor line.
 - [client] 965ac66 Tip feed, leaderboard and dancer name/bio text HTML-escaped before innerHTML in src/club.js (defence in depth; lite view already escaped). Test: tests/client/escaping.test.js.
 - [client] 0a39b18 PNG app icons (180/192/512/maskable) from favicon.svg via scripts/build-icons.mjs; manifest + apple-touch-icon wired.
 - [client] f69764d Checkout never double-charges: after the signed payment is sent, timeouts/network drops/settlement_timeout "may still land"/replayed "being settled" offer **Check again** (same PAYMENT-SIGNATURE); one checkout at a time (`busy`); no "Paid" without a receipt; server messages shown; no cross-network accept fallback; `wrong_network` for a wallet on the wrong cluster; "Use another wallet". Tests: tests/client/pay.test.js.
@@ -65,7 +66,6 @@ the HTTP 402 directly or through the bundled MCP server (stdio `bin/mcp.mjs`, St
 - [client] CSP → belongs in server response headers ([server] scope); wallet extensions, WASM decoders and the asset origin need a tested policy.
 - [client] Service worker/offline → the club needs the live API and asset origin; a manifest + icons is enough for install.
 - [client] Dead code flagged by audit: `wallet:changed` listener in club-gate.js (nothing dispatches it) and club-entrance switch container. Left in place: harmless, and the listener is the hook a future wallet-switch event needs.
-- [docs] FUNDING.yml → owner has not said the project takes sponsorship.
 - [docs] CODEOWNERS → single maintainer.
 - [docs] all-contributors, welcome/stale bots, star-history chart → third-party apps/services; optional, owner's call.
 - [docs] Deploy-to-Render/Railway buttons → need account-specific config; Docker + Compose already documented.
@@ -80,6 +80,7 @@ the HTTP 402 directly or through the bundled MCP server (stdio `bin/mcp.mjs`, St
 - [client] Real wallet signing: test the checkout with Phantom/Solflare/Backpack on devnet (needs a funded devnet wallet with devnet USDC; `CLUB_PAYMENTS=x402 SOLANA_NETWORK=devnet CLUB_PAY_TO=<your wallet> npm start`, then tip from the browser). Fakes cover the flow in tests/client/pay.test.js.
 - [docs] Publish to npm (`npm publish` from clean main; needs npm login) — prerequisite for most MCP directories.
 - [docs] MCP Registry: `mcp-publisher login github && mcp-publisher publish` (after npm). Steps in docs/launch/listings.md.
+- [docs] Awesome-list PRs: opening a PR on punkpeye/awesome-mcp-servers was refused by this machine's agent permission policy (outward action on another owner's repo), so none were opened. Run them yourself or allow `gh pr create` on third-party repos; entries in docs/launch/listings.md. Glama is already indexed (badge live, README backlink 4bb6bde).
 - [docs] Smithery (deploy from smithery.yaml), Glama (claim via glama.json), PulseMCP and mcp.so submissions; awesome-list PRs (punkpeye/awesome-mcp-servers "Gaming", xpaysh/awesome-x402 "Games & On-Chain Apps", Merit-Systems/awesome-x402) — exact entry text in docs/launch/listings.md.
 - [docs] Gemini CLI gallery: `gh repo edit nirholas/x402-strip-club --add-topic gemini-cli-extension`.
 - [docs] Upload `docs/media/banner.png` (1280×640) as the GitHub social preview (Settings → General; web UI only).

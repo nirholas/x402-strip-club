@@ -31,11 +31,10 @@ The hosted endpoint never pays (it holds no keys).
 
 ## Glama
 
-Glama indexes public GitHub MCP servers automatically.
-[glama.json](../../glama.json) names `nirholas` as maintainer so the listing can
-be claimed. Steps: glama.ai/mcp/servers → search the repo (or "Add server") →
-claim with the GitHub account. After it is indexed, the score badge for the
-awesome-mcp-servers entry below works.
+Indexed (checked 2026-12-14): <https://glama.ai/mcp/servers/nirholas/x402-strip-club>,
+score badge live and linked from the README (the backlink awesome-mcp-servers
+requires). [glama.json](../../glama.json) names `nirholas` as maintainer; claim
+the listing on glama.ai with the GitHub account to edit it.
 
 ## PulseMCP
 
@@ -80,8 +79,10 @@ the list again before opening: sections move.
 
 ### punkpeye/awesome-mcp-servers, section "🎮 Gaming"
 
-Alphabetical by `owner/repo`. Legend: 📇 JavaScript, ☁️ cloud, 🏠 local,
-🍎 🪟 🐧 platforms. Add the Glama badge once Glama has indexed the server.
+Alphabetical by `owner/repo` (after `NAJEMWEHBE/unreal-ai-connection`). Legend:
+📇 JavaScript, ☁️ cloud, 🏠 local, 🍎 🪟 🐧 platforms. The fork
+`nirholas/awesome-mcp-servers` already exists. Their CONTRIBUTING requires the
+Glama backlink to be named in the PR description.
 
 ```markdown
 - [nirholas/x402-strip-club](https://github.com/nirholas/x402-strip-club) [![nirholas/x402-strip-club MCP server](https://glama.ai/mcp/servers/nirholas/x402-strip-club/badges/score.svg)](https://glama.ai/mcp/servers/nirholas/x402-strip-club) 📇 ☁️ 🏠 🍎 🪟 🐧 - Tip dancers in a 3D nightclub with x402 micropayments (USDC on Solana): read the room, quote prices and pay within per-call and per-session spend caps. Remote endpoint never holds keys.
