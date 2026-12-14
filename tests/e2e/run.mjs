@@ -23,7 +23,8 @@
 //   E2E_URL=http://localhost:8787/ npm run test:e2e
 //
 // Env: E2E_DIST (default dist-static), E2E_BASE (default /x402-strip-club/demo/),
-//      E2E_URL, E2E_SKIP_3D=1, E2E_HEADED=1, PLAYWRIGHT_BROWSERS_PATH as usual.
+//      E2E_URL, E2E_SKIP_3D=1, E2E_HEADED=1, E2E_SLOW=<factor for every wait>,
+//      PLAYWRIGHT_BROWSERS_PATH as usual.
 
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -38,6 +39,10 @@ const BASE = (TARGET ? TARGET.pathname : (process.env.E2E_BASE || '/x402-strip-c
 /** Responses from the club's own origin, seen by the pages (used with E2E_URL). */
 const seenLocal = [];
 const OUT = process.env.E2E_OUT || join(tmpdir(), 'x402-strip-club-e2e');
+// Waits scale with E2E_SLOW (default 1; e.g. 4 on a loaded CI box or a
+// SwiftShader run, where the 3D club can take ~60 s to start).
+const SLOW = Math.max(1, Number(process.env.E2E_SLOW) || 1);
+const t = (ms) => Math.round(ms * SLOW);
 
 const TYPES = {
 	'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -132,7 +137,7 @@ async function liteScenario(chromium, origin) {
 	const url = origin + BASE;
 	await page.goto(url, { waitUntil: 'domcontentloaded' });
 
-	await page.waitForSelector('html[data-club-mode]', { timeout: 20_000 });
+	await page.waitForSelector('html[data-club-mode]', { timeout: t(20_000) });
 	const mode = await page.getAttribute('html', 'data-club-mode');
 	check('no WebGL: the 2D club starts', mode === 'lite', `mode=${mode}`);
 	check('no WebGL: the notice explains it', await page.locator('.club-lite-notice h2').isVisible());
@@ -150,21 +155,21 @@ async function liteScenario(chromium, origin) {
 
 	await tipNyx(page);
 	const toast = page.locator('x402-checkout .toast');
-	await toast.waitFor({ timeout: 10_000 });
+	await toast.waitFor({ timeout: t(10_000) });
 	check('demo tip: toast says no money moved', /No real money moved/.test(await toast.textContent()));
 	const row = page.locator('#club-tip-feed .club-tip-row', { hasText: 'tipped Nyx' });
-	await row.first().waitFor({ timeout: 10_000 });
+	await row.first().waitFor({ timeout: t(10_000) });
 	check('demo tip: the tip is in the feed', /Thriller/.test(await row.first().textContent()));
-	await page.locator('#club-lb-rows .club-lb-row').first().waitFor({ timeout: 10_000 });
+	await page.locator('#club-lb-rows .club-lb-row').first().waitFor({ timeout: t(10_000) });
 	check('demo tip: Nyx leads the leaderboard', /Nyx/.test(await page.locator('#club-lb-rows .club-lb-row').first().textContent()));
 
 	const remote = second.locator('#club-tip-feed .club-tip-row', { hasText: 'tipped Nyx' });
-	await remote.first().waitFor({ timeout: 10_000 }).catch(() => {});
+	await remote.first().waitFor({ timeout: t(10_000) }).catch(() => {});
 	check('second tab sees the tip live', await remote.count() > 0);
 
 	await page.reload({ waitUntil: 'domcontentloaded' });
 	const kept = page.locator('#club-tip-feed .club-tip-row', { hasText: 'tipped Nyx' });
-	await kept.first().waitFor({ timeout: 10_000 }).catch(() => {});
+	await kept.first().waitFor({ timeout: t(10_000) }).catch(() => {});
 	check('the tip survives a reload', await kept.count() > 0);
 
 	const viewers = await second.locator('#club-viewer-count').textContent();
@@ -183,7 +188,7 @@ async function noScriptScenario(chromium, origin) {
 	const browser = await chromium.launch();
 	const context = await browser.newContext({ javaScriptEnabled: false });
 	const page = await context.newPage();
-	await page.goto(origin + BASE);
+	await page.goto(origin + BASE, { timeout: t(30_000) });
 	const text = await page.locator('.club-noscript').innerText().catch(() => '');
 	check('no JavaScript: the noscript guide is shown', /JavaScript is turned off/.test(text) && /Nyx, Ari and Sable/.test(text));
 	await browser.close();
@@ -197,7 +202,7 @@ async function threeDScenario(chromium, origin) {
 	watchConsole(page, errors);
 	watchNetwork(page, origin, external);
 	await page.goto(origin + BASE + '?demo', { waitUntil: 'domcontentloaded' });
-	await page.waitForSelector('html[data-club-mode]', { timeout: 20_000 });
+	await page.waitForSelector('html[data-club-mode]', { timeout: t(20_000) });
 	const mode = await page.getAttribute('html', 'data-club-mode');
 	if (mode !== '3d') {
 		check('WebGL: skipped, this Chromium has no WebGL', true, `mode=${mode}`);
@@ -206,12 +211,12 @@ async function threeDScenario(chromium, origin) {
 	}
 	check('WebGL: the 3D club starts', true);
 	try {
-		await page.locator('.club-pole-card[data-pole-id="1"] .club-tip-btn:not([disabled])').waitFor({ timeout: 90_000 });
+		await page.locator('.club-pole-card[data-pole-id="1"] .club-tip-btn:not([disabled])').waitFor({ timeout: t(90_000) });
 		const names = await page.locator('.club-pole-card .club-dancer-name').allTextContents();
 		check('WebGL: pole cards name Nyx Ari Sable', names.join(',') === 'Nyx,Ari,Sable', names.join(','));
 		await tipNyx(page);
 		const row = page.locator('#club-tip-feed .club-tip-row', { hasText: 'tipped Nyx' });
-		await row.first().waitFor({ timeout: 20_000 });
+		await row.first().waitFor({ timeout: t(20_000) });
 		check('WebGL: a demo tip lands in the feed', true);
 	} catch (err) {
 		check('WebGL: tip a dancer', false, err.message.split('\n')[0]);
