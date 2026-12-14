@@ -87,6 +87,8 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 [API](#api) ·
 [Docs](#documentation)
 
+**English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
+
 </div>
 
 <p align="center"><img src="docs/media/screenshot.png" alt="Three dancers on neon-lit stages in the 3D club, with the tip menu, live feed and leaderboard" width="90%"></p>
@@ -726,6 +728,18 @@ confirmed in time (`settlement_timeout`) may still land: repeat the same request
 with the same `PAYMENT-SIGNATURE` and the server checks the chain again, returning
 the resource if it landed or closing the payment if its blockhash expired.
 
+Failure bodies carry `retrySamePayment: true` when the right move is to resend
+the same `PAYMENT-SIGNATURE` to learn the outcome (a `settlement_timeout` after
+the transaction was sent, or `replayed` for a payment that is still settling).
+Without it, sign a new payment only after reading the fresh `402`. A payment the
+server reserved but never finished (a crash mid-settlement) is picked up again
+on retry once it is older than the settle timeout plus 60 seconds.
+
+When the club sponsors fees (`CLUB_FEE_PAYER_KEY`), it settles one payment at a
+time per paying wallet: a second payment from the same wallet while one is in
+flight gets `429 payment_in_progress` with `Retry-After: 2`. This stops a buyer
+from making the sponsor pay fees for many transactions that cannot all succeed.
+
 ### 5. The receipt
 
 The `200` response carries the resource (the dance ticket or the door pass) and a
@@ -753,13 +767,14 @@ The tip is written to the store and broadcast to everyone in the room.
 | `compute_budget_exceeded` | 402 | The compute unit limit or price is above the cap, or (sponsored mode) a unit price is set without a unit limit |
 | `bad_signature` | 402 | A required signature is missing or invalid, or the signer set is wrong |
 | `fee_payer_misuse` | 402 | The fee payer is not the one the `402` asked for, or the sponsored fee payer is used by an instruction |
-| `replayed` | 402 | This transaction was already used, or is being settled right now |
+| `replayed` | 402 | This transaction was already used, is on chain but was never settled by this club (sign a new payment), or is being settled right now (`retrySamePayment: true`) |
 | `insufficient_funds` | 402 | Not enough USDC in the paying token account |
 | `insufficient_sol` | 402 | A self-paying buyer has no SOL for the network fee |
 | `simulation_failed` | 402 | The network rejected the transaction in simulation (often: the buyer has no USDC token account) |
 | `blockhash_expired` | 402 | The transaction's blockhash expired before it was sent; sign a new one |
 | `settlement_failed` | 402 | The transaction landed on chain but failed |
-| `settlement_timeout` | 402 | The transaction did not confirm in time (see above: retry the same payment to check again) |
+| `settlement_timeout` | 402 | The transaction was not seen confirmed in time. It may still land: resend the same payment once (`retrySamePayment: true`). If its blockhash expired it can no longer land; then pay again |
+| `payment_in_progress` | 429 | Sponsored mode only: another payment from this wallet is still settling. Retry after `Retry-After` seconds |
 | `fee_sponsor_unavailable` | 503 | The server's fee payer is out of SOL; nothing was charged |
 | `rpc_unavailable` | 503 | The server could not reach its Solana RPC; nothing was sent |
 
@@ -1385,7 +1400,7 @@ Invalid settings stop the server at startup with a message naming the variable.
 
 | Variable | Default | Description |
 |---|---|---|
-| `DATABASE_URL` | none | Postgres connection string. When set, tips, payments and bans are stored in Postgres and migrations run at startup. When unset, everything is kept in memory and lost on restart |
+| `DATABASE_URL` | none | Postgres connection string. When set, tips, payments and bans are stored in Postgres and migrations run at startup. When unset, everything is kept in memory and lost on restart. In x402 mode, run exactly one instance with the memory store; the server warns about this at startup |
 
 Several server instances can share one database. They also share the live room:
 Postgres `LISTEN/NOTIFY` delivers each new tip to every instance's viewers.
@@ -1612,7 +1627,10 @@ docker run -d -p 8787:8787 --env-file .env --name x402-strip-club x402-strip-clu
 ```
 
 The image runs as an unprivileged user, has a health check on `/api/health` and
-stops cleanly on `SIGTERM`.
+stops cleanly on `SIGTERM`. On shutdown it waits up to 70 seconds for payments
+that are settling, so stop it with `docker stop -t 75 x402-strip-club` (plain
+`docker stop` kills it after 10 seconds). The Compose file sets
+`stop_grace_period: 75s` and the systemd unit `TimeoutStopSec=80`.
 
 ## Docker Compose with Postgres
 
@@ -1699,8 +1717,8 @@ connections are long-lived, so prefer least-connections balancing.
 - [ ] `CLUB_PAYMENTS=x402` and `SOLANA_NETWORK=mainnet`
 - [ ] `CLUB_PAY_TO` is a wallet you control and its USDC token account exists
 - [ ] `SOLANA_RPC_URL` is your own endpoint, not the public one
-- [ ] `DATABASE_URL` is set and backed up
-- [ ] `CLUB_PUBLIC_URL` is your HTTPS URL
+- [ ] `DATABASE_URL` is set and backed up. Without it the club warns at startup in x402 mode: the memory store must run as exactly one instance, and a restart forgets which payments were settled
+- [ ] `CLUB_PUBLIC_URL` is your HTTPS URL (the club warns at startup in x402 mode when it is missing)
 - [ ] `CLUB_TRUST_PROXY=1` if behind a proxy, and the proxy does not buffer SSE
 - [ ] If sponsoring fees: `CLUB_FEE_PAYER_KEY` is a separate wallet with a small SOL balance, and you watch that balance
 - [ ] `CLUB_ADMIN_TOKEN` is long and random, or unset
@@ -1807,6 +1825,12 @@ it confirms, and the buyer is never charged twice). Agents do the same by
 repeating the request with the same `PAYMENT-SIGNATURE`. A fresh payment is
 offered only after a final failure such as `settlement_failed` or
 `blockhash_expired`.
+
+## `payment_in_progress` (429)
+
+Only when the club sponsors fees: the same wallet already has a payment
+settling. Wait for `Retry-After` (2 seconds) and send the request again. Clients
+that tip in parallel from one wallet should queue their payments.
 
 ## `wrong_network`: "… is not on Solana devnet"
 

@@ -144,6 +144,18 @@ confirmed in time (`settlement_timeout`) may still land: repeat the same request
 with the same `PAYMENT-SIGNATURE` and the server checks the chain again, returning
 the resource if it landed or closing the payment if its blockhash expired.
 
+Failure bodies carry `retrySamePayment: true` when the right move is to resend
+the same `PAYMENT-SIGNATURE` to learn the outcome (a `settlement_timeout` after
+the transaction was sent, or `replayed` for a payment that is still settling).
+Without it, sign a new payment only after reading the fresh `402`. A payment the
+server reserved but never finished (a crash mid-settlement) is picked up again
+on retry once it is older than the settle timeout plus 60 seconds.
+
+When the club sponsors fees (`CLUB_FEE_PAYER_KEY`), it settles one payment at a
+time per paying wallet: a second payment from the same wallet while one is in
+flight gets `429 payment_in_progress` with `Retry-After: 2`. This stops a buyer
+from making the sponsor pay fees for many transactions that cannot all succeed.
+
 ### 5. The receipt
 
 The `200` response carries the resource (the dance ticket or the door pass) and a
@@ -171,13 +183,14 @@ The tip is written to the store and broadcast to everyone in the room.
 | `compute_budget_exceeded` | 402 | The compute unit limit or price is above the cap, or (sponsored mode) a unit price is set without a unit limit |
 | `bad_signature` | 402 | A required signature is missing or invalid, or the signer set is wrong |
 | `fee_payer_misuse` | 402 | The fee payer is not the one the `402` asked for, or the sponsored fee payer is used by an instruction |
-| `replayed` | 402 | This transaction was already used, or is being settled right now |
+| `replayed` | 402 | This transaction was already used, is on chain but was never settled by this club (sign a new payment), or is being settled right now (`retrySamePayment: true`) |
 | `insufficient_funds` | 402 | Not enough USDC in the paying token account |
 | `insufficient_sol` | 402 | A self-paying buyer has no SOL for the network fee |
 | `simulation_failed` | 402 | The network rejected the transaction in simulation (often: the buyer has no USDC token account) |
 | `blockhash_expired` | 402 | The transaction's blockhash expired before it was sent; sign a new one |
 | `settlement_failed` | 402 | The transaction landed on chain but failed |
-| `settlement_timeout` | 402 | The transaction did not confirm in time (see above: retry the same payment to check again) |
+| `settlement_timeout` | 402 | The transaction was not seen confirmed in time. It may still land: resend the same payment once (`retrySamePayment: true`). If its blockhash expired it can no longer land; then pay again |
+| `payment_in_progress` | 429 | Sponsored mode only: another payment from this wallet is still settling. Retry after `Retry-After` seconds |
 | `fee_sponsor_unavailable` | 503 | The server's fee payer is out of SOL; nothing was charged |
 | `rpc_unavailable` | 503 | The server could not reach its Solana RPC; nothing was sent |
 

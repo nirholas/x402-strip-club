@@ -41,6 +41,12 @@ repeating the request with the same `PAYMENT-SIGNATURE`. A fresh payment is
 offered only after a final failure such as `settlement_failed` or
 `blockhash_expired`.
 
+## `payment_in_progress` (429)
+
+Only when the club sponsors fees: the same wallet already has a payment
+settling. Wait for `Retry-After` (2 seconds) and send the request again. Clients
+that tip in parallel from one wallet should queue their payments.
+
 ## `wrong_network`: "… is not on Solana devnet"
 
 The wallet's account is on a different Solana network from the club. Switch the

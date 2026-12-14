@@ -11,7 +11,10 @@ docker run -d -p 8787:8787 --env-file .env --name x402-strip-club x402-strip-clu
 ```
 
 The image runs as an unprivileged user, has a health check on `/api/health` and
-stops cleanly on `SIGTERM`.
+stops cleanly on `SIGTERM`. On shutdown it waits up to 70 seconds for payments
+that are settling, so stop it with `docker stop -t 75 x402-strip-club` (plain
+`docker stop` kills it after 10 seconds). The Compose file sets
+`stop_grace_period: 75s` and the systemd unit `TimeoutStopSec=80`.
 
 ## Docker Compose with Postgres
 
@@ -98,8 +101,8 @@ connections are long-lived, so prefer least-connections balancing.
 - [ ] `CLUB_PAYMENTS=x402` and `SOLANA_NETWORK=mainnet`
 - [ ] `CLUB_PAY_TO` is a wallet you control and its USDC token account exists
 - [ ] `SOLANA_RPC_URL` is your own endpoint, not the public one
-- [ ] `DATABASE_URL` is set and backed up
-- [ ] `CLUB_PUBLIC_URL` is your HTTPS URL
+- [ ] `DATABASE_URL` is set and backed up. Without it the club warns at startup in x402 mode: the memory store must run as exactly one instance, and a restart forgets which payments were settled
+- [ ] `CLUB_PUBLIC_URL` is your HTTPS URL (the club warns at startup in x402 mode when it is missing)
 - [ ] `CLUB_TRUST_PROXY=1` if behind a proxy, and the proxy does not buffer SSE
 - [ ] If sponsoring fees: `CLUB_FEE_PAYER_KEY` is a separate wallet with a small SOL balance, and you watch that balance
 - [ ] `CLUB_ADMIN_TOKEN` is long and random, or unset
