@@ -32,7 +32,7 @@
 
 **今すぐプレイ：** <https://three.ws/club>（three.ws のライブクラブ。ウォレットで Solana 上の本物の USDC をチップとして送れます）。
 
-**ローカルで実行**（Node 20+）：
+**ローカルで実行**（Node 22+）：
 
 ```sh
 git clone https://github.com/nirholas/x402-strip-club.git

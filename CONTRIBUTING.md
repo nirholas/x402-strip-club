@@ -10,7 +10,7 @@ npm run dev        # http://localhost:5173, demo mode, API included
 npm test
 ```
 
-Node 20 or newer. `npm install` also copies the three.js Draco and Basis
+Node 22 or newer. `npm install` also copies the three.js Draco and Basis
 decoders into `public/three/`.
 
 ## Before you open a pull request

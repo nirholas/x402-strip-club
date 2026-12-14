@@ -77,7 +77,7 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 [![Solana USDC](https://img.shields.io/badge/Solana-USDC-14F195.svg)](docs/payments-x402.md)
 [![MCP server](https://img.shields.io/badge/MCP-server-8A2BE2.svg)](docs/mcp.md)
 [![three.js](https://img.shields.io/badge/three.js-WebGL-black.svg)](https://threejs.org)
-[![Node 20+](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](package.json)
+[![Node 22+](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](package.json)
 [![llms.txt](https://img.shields.io/badge/llms.txt-yes-555.svg)](llms.txt)
 [![Open in GitHub Codespaces](https://img.shields.io/badge/Codespaces-open-24292f.svg?logo=github)](https://codespaces.new/nirholas/x402-strip-club?quickstart=1)
 
@@ -122,7 +122,7 @@ merchant you can read in an afternoon and run as is:
 
 **Play now:** <https://three.ws/club> (the live club on three.ws: tip real USDC on Solana with a wallet).
 
-**Run it locally** (Node 20+):
+**Run it locally** (Node 22+):
 
 ```sh
 git clone https://github.com/nirholas/x402-strip-club.git
@@ -514,7 +514,7 @@ no wallet is needed.
 
 ## Requirements
 
-- Node.js 20 or newer (`node -v`)
+- Node.js 22 or newer (`node -v`)
 - A browser with WebGL 2: any current Chrome, Edge, Firefox or Safari
 
 ## Install and run
@@ -1020,7 +1020,7 @@ Tabs send this every 15 seconds; a tab that stops is dropped after 30 seconds.
 | `GET /.well-known/x402` | The paid resources and their current `accepts`, for x402 clients and agent directories |
 | `GET /openapi.json` | OpenAPI 3.1 description of the API |
 | `GET /llms.txt` | A plain-text guide for language models |
-| `GET /metrics` | Prometheus metrics: tips, settled and failed payments by reason, SSE clients, viewers, requests by route and status |
+| `GET /metrics` | Prometheus metrics: tips, settled and failed payments by reason, SSE clients, viewers, requests by route and status. Needs `Authorization: Bearer <CLUB_METRICS_TOKEN>` when that is set |
 
 ## Admin
 
@@ -1447,6 +1447,7 @@ Postgres `LISTEN/NOTIFY` delivers each new tip to every instance's viewers.
 | Variable | Default | Description |
 |---|---|---|
 | `CLUB_ADMIN_TOKEN` | none | Enables `/api/admin/bans`. Send `Authorization: Bearer <token>`. Use a long random value |
+| `CLUB_METRICS_TOKEN` | none | Optional. When set (16+ characters), `/metrics` needs `Authorization: Bearer <token>`; otherwise it is public. Set it when the club is on the internet and Prometheus scrapes it remotely |
 
 ## Examples
 
@@ -1753,6 +1754,7 @@ connections are long-lived, so prefer least-connections balancing.
 - [ ] `CLUB_TRUST_PROXY=1` if behind a proxy, and the proxy does not buffer SSE
 - [ ] If sponsoring fees: `CLUB_FEE_PAYER_KEY` is a separate wallet with a small SOL balance, and you watch that balance
 - [ ] `CLUB_ADMIN_TOKEN` is long and random, or unset
+- [ ] `CLUB_METRICS_TOKEN` is set, or your proxy keeps `/metrics` private
 - [ ] You paid a real tip end to end and saw it on Solscan
 - [ ] `/metrics` is scraped, or at least `/api/health` is monitored
 
@@ -1905,7 +1907,7 @@ no wallet, no money.
 
 ## Before you start
 
-- Node.js 20 or newer: `node -v`
+- Node.js 22 or newer: `node -v`
 - Git
 - A desktop browser with WebGL 2 (current Chrome, Edge, Firefox or Safari)
 

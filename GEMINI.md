@@ -3,7 +3,7 @@
 Read [AGENTS.md](AGENTS.md): it is the source of truth for layout, commands and
 rules in this repository. The short version:
 
-- ES modules, tabs, single quotes, Node 20+. No new runtime dependencies.
+- ES modules, tabs, single quotes, Node 22+. No new runtime dependencies.
 - `shared/` stays isomorphic; money is USDC atomics strings via `shared/money.js`.
 - Payment verification in `server/x402/` is security code: never loosen it, and
   test every change with a real signed transaction.

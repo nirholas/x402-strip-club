@@ -32,7 +32,7 @@
 
 **지금 플레이:** <https://three.ws/club> (three.ws의 라이브 클럽: 지갑으로 Solana에서 실제 USDC 팁을 보낼 수 있습니다).
 
-**로컬에서 실행** (Node 20+):
+**로컬에서 실행** (Node 22+):
 
 ```sh
 git clone https://github.com/nirholas/x402-strip-club.git

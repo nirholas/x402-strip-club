@@ -53,6 +53,7 @@ Postgres `LISTEN/NOTIFY` delivers each new tip to every instance's viewers.
 | Variable | Default | Description |
 |---|---|---|
 | `CLUB_ADMIN_TOKEN` | none | Enables `/api/admin/bans`. Send `Authorization: Bearer <token>`. Use a long random value |
+| `CLUB_METRICS_TOKEN` | none | Optional. When set (16+ characters), `/metrics` needs `Authorization: Bearer <token>`; otherwise it is public. Set it when the club is on the internet and Prometheus scrapes it remotely |
 
 ## Examples
 

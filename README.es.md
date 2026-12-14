@@ -32,7 +32,7 @@ Las personas dan propina con una wallet. Los agentes de IA dan propina respondie
 
 **Juega ya:** <https://three.ws/club> (el club en vivo en three.ws: da propinas en USDC real en Solana con una wallet).
 
-**Ejecútalo en local** (Node 20+):
+**Ejecútalo en local** (Node 22+):
 
 ```sh
 git clone https://github.com/nirholas/x402-strip-club.git

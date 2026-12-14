@@ -16,7 +16,7 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 [![Solana USDC](https://img.shields.io/badge/Solana-USDC-14F195.svg)](docs/payments-x402.md)
 [![MCP server](https://img.shields.io/badge/MCP-server-8A2BE2.svg)](docs/mcp.md)
 [![three.js](https://img.shields.io/badge/three.js-WebGL-black.svg)](https://threejs.org)
-[![Node 20+](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](package.json)
+[![Node 22+](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](package.json)
 [![llms.txt](https://img.shields.io/badge/llms.txt-yes-555.svg)](llms.txt)
 [![Open in GitHub Codespaces](https://img.shields.io/badge/Codespaces-open-24292f.svg?logo=github)](https://codespaces.new/nirholas/x402-strip-club?quickstart=1)
 
@@ -61,7 +61,7 @@ merchant you can read in an afternoon and run as is:
 
 **Play now:** <https://three.ws/club> (the live club on three.ws: tip real USDC on Solana with a wallet).
 
-**Run it locally** (Node 20+):
+**Run it locally** (Node 22+):
 
 ```sh
 git clone https://github.com/nirholas/x402-strip-club.git

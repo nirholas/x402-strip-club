@@ -65,7 +65,7 @@ docs, run `npm run build:llms` so `llms-full.txt` stays in sync.
 
 ## Rules
 
-- **Style.** ES modules, tabs, single quotes, Node 20+ (developed on Node 26).
+- **Style.** ES modules, tabs, single quotes, Node 22+ (developed on Node 26).
   Comments explain why, not what.
 - **No new runtime dependencies.** The server and the MCP server use only
   `node:` built-ins; `@solana/web3.js` and `@solana/spl-token` are imported

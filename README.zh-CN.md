@@ -32,7 +32,7 @@
 
 **立即体验：** <https://three.ws/club>（three.ws 上的在线夜店：用钱包在 Solana 上打赏真实 USDC）。
 
-**本地运行**（Node 20+）：
+**本地运行**（Node 22+）：
 
 ```sh
 git clone https://github.com/nirholas/x402-strip-club.git

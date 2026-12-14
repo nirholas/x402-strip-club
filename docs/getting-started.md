@@ -5,7 +5,7 @@ no wallet is needed.
 
 ## Requirements
 
-- Node.js 20 or newer (`node -v`)
+- Node.js 22 or newer (`node -v`)
 - A browser with WebGL 2: any current Chrome, Edge, Firefox or Safari
 
 ## Install and run

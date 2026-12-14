@@ -6,7 +6,7 @@ no wallet, no money.
 
 ## Before you start
 
-- Node.js 20 or newer: `node -v`
+- Node.js 22 or newer: `node -v`
 - Git
 - A desktop browser with WebGL 2 (current Chrome, Edge, Firefox or Safari)
 

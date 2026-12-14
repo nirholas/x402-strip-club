@@ -32,7 +32,7 @@ Pessoas dão gorjeta com uma carteira. Agentes de IA dão gorjeta respondendo a 
 
 **Jogue agora:** <https://three.ws/club> (a casa ao vivo no three.ws: dê gorjetas em USDC real na Solana com uma carteira).
 
-**Rode localmente** (Node 20+):
+**Rode localmente** (Node 22+):
 
 ```sh
 git clone https://github.com/nirholas/x402-strip-club.git

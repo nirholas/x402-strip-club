@@ -106,5 +106,6 @@ connections are long-lived, so prefer least-connections balancing.
 - [ ] `CLUB_TRUST_PROXY=1` if behind a proxy, and the proxy does not buffer SSE
 - [ ] If sponsoring fees: `CLUB_FEE_PAYER_KEY` is a separate wallet with a small SOL balance, and you watch that balance
 - [ ] `CLUB_ADMIN_TOKEN` is long and random, or unset
+- [ ] `CLUB_METRICS_TOKEN` is set, or your proxy keeps `/metrics` private
 - [ ] You paid a real tip end to end and saw it on Solscan
 - [ ] `/metrics` is scraped, or at least `/api/health` is monitored
