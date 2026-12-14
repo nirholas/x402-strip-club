@@ -2,7 +2,7 @@ node_modules
 dist
 dist-static
 _site
-public/three/
+public/three
 .env
 .env.*
 !.env.example

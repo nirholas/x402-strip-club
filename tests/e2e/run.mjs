@@ -131,6 +131,7 @@ async function liteScenario(chromium, origin) {
 	const external = [];
 	const browser = await chromium.launch({ headless: !process.env.E2E_HEADED, args: ['--disable-3d-apis', '--disable-webgl', '--disable-gpu'] });
 	const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+	context.setDefaultTimeout(t(30_000));
 	const page = await context.newPage();
 	watchConsole(page, errors);
 	watchNetwork(page, origin, external);
@@ -187,6 +188,7 @@ async function liteScenario(chromium, origin) {
 async function noScriptScenario(chromium, origin) {
 	const browser = await chromium.launch();
 	const context = await browser.newContext({ javaScriptEnabled: false });
+	context.setDefaultTimeout(t(30_000));
 	const page = await context.newPage();
 	await page.goto(origin + BASE, { timeout: t(30_000) });
 	const text = await page.locator('.club-noscript').innerText().catch(() => '');
@@ -199,6 +201,7 @@ async function threeDScenario(chromium, origin) {
 	const external = [];
 	const browser = await chromium.launch({ headless: !process.env.E2E_HEADED, args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
 	const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+	page.setDefaultTimeout(t(30_000));
 	watchConsole(page, errors);
 	watchNetwork(page, origin, external);
 	await page.goto(origin + BASE + '?demo', { waitUntil: 'domcontentloaded' });
