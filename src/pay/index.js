@@ -1,4 +1,4 @@
-// window.X402.pay: the only way the club spends money (CONTRACT.md).
+// window.X402.pay: the only way the club spends money (docs/payments-x402.md).
 //
 //   X402.pay({ endpoint, method = 'GET', merchant, action, autoConnect = true, autoClose = true })
 //     → Promise<{ ok: true, result, payment }>

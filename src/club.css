@@ -1289,7 +1289,9 @@ html, body {
 .club-door-back:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
 .club-door-back:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 /* Only offer the way back out while you're deciding (queue state). */
-.club-door:not([data-state='queue']) .club-door-back { display: none; }
+.club-door:not([data-state='queue']) .club-door-back:not(.club-door-denied-back) { display: none; }
+/* Denied is a dead end without a way out: keep its own back button visible. */
+.club-door-denied-back { display: inline-flex; margin-top: 14px; }
 
 /* ── Door / cover-charge gate ───────────────────────── */
 /* The line outside the club, in the alley. Sits above the entrance

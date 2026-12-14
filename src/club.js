@@ -66,6 +66,7 @@ import { log } from './shared/log.js';
 import { emptyStateHTML } from './shared/state-kit.js';
 import { createRenderer } from './webgl-support.js';
 import { apiUrl, assetUrl, getConfig, localUrl, mapManifest, priceLabel } from './config.js';
+import { trapFocus } from './shared/focus-trap.js';
 import { dancerMeta } from './club-dancers.js';
 
 // Avatars and clips come from CLUB_ASSET_ORIGIN; the venue, props and audio
@@ -2272,23 +2273,34 @@ function renderPickerGrid() {
 	pickGridEl.innerHTML = html;
 }
 
+let releasePickerFocus = null;
 function openPicker(poleId) {
 	if (!pickerEl) return;
 	pickerPoleId = poleId;
 	if (pickSubEl) pickSubEl.textContent = `Pick who dances on ${dancerNameFor(poleId)}'s pole — swaps live on stage.`;
 	renderPickerGrid();
 	pickerEl.hidden = false;
+	releasePickerFocus?.();
+	releasePickerFocus = trapFocus(pickerEl.querySelector('.club-pick-modal') || pickerEl, { initial: document.getElementById('club-pick-close') });
 }
 function closePicker() {
 	if (pickerEl) pickerEl.hidden = true;
 	pickerPoleId = null;
+	releasePickerFocus?.();
+	releasePickerFocus = null;
 }
 
 // Wire the modal once — the markup is static in club.html.
 if (pickerEl) {
 	document.getElementById('club-pick-close')?.addEventListener('click', closePicker);
 	document.getElementById('club-pick-backdrop')?.addEventListener('click', closePicker);
-	window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pickerEl.hidden) closePicker(); });
+	window.addEventListener('keydown', (e) => {
+		if (e.key !== 'Escape' || pickerEl.hidden) return;
+		// Escape closes the picker only; the camera's Escape (free orbit) must not also fire.
+		e.preventDefault();
+		e.stopImmediatePropagation();
+		closePicker();
+	});
 	pickGridEl?.addEventListener('click', async (e) => {
 		const tile = e.target.closest('.club-pick-tile');
 		if (!tile || pickerPoleId == null) return;
@@ -2571,6 +2583,7 @@ window.addEventListener('resize', handleResize);
 // Inputs / selects in the side panel are excluded so typing doesn't move
 // the camera.
 window.addEventListener('keydown', (e) => {
+	if (e.defaultPrevented) return;
 	const tag = e.target?.tagName;
 	if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
 	if (e.key === '0') return clubCam.setHouse();

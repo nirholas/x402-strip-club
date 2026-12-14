@@ -87,8 +87,9 @@ function initDoor(root) {
 		window.dispatchEvent(new CustomEvent('club:leave-door'));
 	};
 	backBtn?.addEventListener('click', backToAlley);
+	root.querySelector('#club-door-denied-back')?.addEventListener('click', backToAlley);
 	const onKeyDown = (e) => {
-		if (e.key === 'Escape' && root.dataset.state === 'queue') backToAlley();
+		if (e.key === 'Escape' && (root.dataset.state === 'queue' || root.dataset.state === 'denied')) backToAlley();
 	};
 	window.addEventListener('keydown', onKeyDown);
 	// Expose cleanup so openDoor can remove the listener when the card is torn down.
@@ -133,6 +134,8 @@ async function payCover(root, { payBtn, msgEl, tierEl }) {
 			setState(root, 'denied', { reason });
 			const reasonEl = root.querySelector('#club-door-reason');
 			if (reasonEl) reasonEl.textContent = reason;
+			// Move focus onto the way out: the denied card is modal.
+			try { root.querySelector('#club-door-denied-back')?.focus({ preventScroll: true }); } catch {}
 			return;
 		}
 

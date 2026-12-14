@@ -12,7 +12,8 @@
  *
  * Usage:
  *
- *   import { openAgentPicker } from './agent-picker.js';
+ *   import { trapFocus } from './shared/focus-trap.js';
+import { openAgentPicker } from './agent-picker.js';
  *   const agent = await openAgentPicker();           // resolves agent | null
  *   const agent = await openAgentPicker({ onchainOnly: true });
  *
@@ -126,13 +127,17 @@ export class AgentPicker {
 		});
 
 		this._shell = this._buildShell();
+		this._shell.setAttribute('role', 'dialog');
+		this._shell.setAttribute('aria-modal', 'true');
+		this._shell.setAttribute('aria-label', 'Choose an agent');
 		this._overlay.appendChild(this._shell);
 		document.body.appendChild(this._overlay);
 		document.addEventListener('keydown', this._onKey);
 
 		requestAnimationFrame(() => {
+			if (!this._overlay) return;
 			this._overlay.classList.add('apk-open');
-			this._els.searchInput?.focus();
+			this._releaseFocus = trapFocus(this._shell, { initial: this._els.searchInput });
 		});
 
 		this._loadPage();
@@ -151,6 +156,8 @@ export class AgentPicker {
 		if (this._io) { this._io.disconnect(); this._io = null; }
 		document.removeEventListener('keydown', this._onKey);
 		clearTimeout(this._searchTimer);
+		this._releaseFocus?.();
+		this._releaseFocus = null;
 		if (this._overlay) {
 			this._overlay.classList.remove('apk-open');
 			const ov = this._overlay;
@@ -649,7 +656,12 @@ export class AgentPicker {
 	// ── Keyboard ────────────────────────────────────────────────────────
 
 	_onKey(e) {
-		if (e.key === 'Escape') this.close();
+		if (e.key === 'Escape') {
+			// Stop here: the club's window-level Escape (camera reset) must not also fire.
+			e.preventDefault();
+			e.stopPropagation();
+			this.close();
+		}
 	}
 }
 

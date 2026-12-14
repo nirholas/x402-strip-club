@@ -1,5 +1,5 @@
 // src/static-api/: the club API answered inside the browser for the static
-// demo. Same shapes as CONTRACT.md, demo payments, a room shared across tabs
+// demo. Same shapes as docs/api.md, demo payments, a room shared across tabs
 // through BroadcastChannel and tips kept in localStorage.
 
 import { describe, it, expect, afterEach, vi } from 'vitest';

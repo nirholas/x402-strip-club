@@ -1,6 +1,6 @@
 // The club's HTTP API, implemented in the browser for the static demo build.
 //
-// Same paths, status codes and JSON shapes as the Node server (CONTRACT.md),
+// Same paths, status codes and JSON shapes as the Node server (docs/api.md),
 // so the scene code cannot tell the two apart. Payments are always demo: paid
 // routes return their resource straight away with `demo: true`.
 //
