@@ -278,6 +278,35 @@ describe('helpers', () => {
 		expect(fetched).toBe(false);
 	});
 
+	it('buildSvmPayment makes a payment the club\'s own verifier accepts (self-paid and sponsored)', async () => {
+		const { Keypair, PublicKey } = await import('@solana/web3.js');
+		const { buildAccept } = await import('../../server/x402/requirements.mjs');
+		const { decodePaymentPayload, verifyPayment } = await import('../../server/x402/verify.mjs');
+		const { loadConfig } = await import('../../server/config.mjs');
+		const agent = Keypair.generate();
+		const blockhash = new PublicKey(new Uint8Array(32).fill(9)).toBase58();
+		const rpcCalls = [];
+		const fetchImpl = async (url, init) => {
+			const body = JSON.parse(init.body);
+			rpcCalls.push(body.method);
+			return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { value: { blockhash, lastValidBlockHeight: 100 } } }), { headers: { 'content-type': 'application/json' } });
+		};
+		const sponsor = Keypair.generate();
+		for (const sponsored of [false, true]) {
+			const config = loadConfig({
+				CLUB_PAYMENTS: 'x402', SOLANA_NETWORK: 'devnet', CLUB_PAY_TO: PAY_TO,
+				...(sponsored ? { CLUB_FEE_PAYER_KEY: JSON.stringify([...sponsor.secretKey]) } : {}),
+			});
+			const accept = buildAccept(config, '1000');
+			const header = await buildSvmPayment({ accept, payer: { secretKey: agent.secretKey }, resourceUrl: 'https://club.test/api/x402/dance-tip', rpcUrl: 'https://rpc.test', fetchImpl });
+			const v = verifyPayment({ payload: decodePaymentPayload(header), accept, feePayer: config.feePayer });
+			expect(v.payer).toBe(agent.publicKey.toBase58());
+			expect(v.sponsored).toBe(sponsored);
+			expect(v.blockhash).toBe(blockhash);
+		}
+		expect(rpcCalls).toEqual(['getLatestBlockhash', 'getLatestBlockhash']);
+	}, 30_000);
+
 	it('pickAccept prefers the network USDC mint', () => {
 		expect(pickAccept({ accepts: [{ scheme: 'exact', network: 'eip155:8453', asset: '0x', amount: '1' }] })).toBeNull();
 		expect(pickAccept({ accepts: [{ scheme: 'exact', network: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1', asset: '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU', amount: '1000' }] }).amount).toBe('1000');

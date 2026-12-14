@@ -331,14 +331,17 @@ export async function buildSvmPayment({ accept, payer, resourceUrl, rpcUrl, fetc
 	}
 	const net = networkByName(accept.network);
 	const keypair = web3.Keypair.fromSecretKey(payer.secretKey);
-	const connection = new web3.Connection(rpcUrl ?? net.defaultRpc, { commitment: 'confirmed', fetch: fetchImpl });
+	// The club's own fetch-based RPC client (hard timeout, no jayson/stream-json
+	// JSON parsing) rather than web3.js's Connection: one call is all it takes.
+	const { createSolanaRpc } = await import('../solana.mjs');
+	const rpc = createSolanaRpc({ url: rpcUrl ?? net.defaultRpc, fetch: fetchImpl });
 	const mint = new web3.PublicKey(accept.asset);
 	// Circle's USDC mints are classic SPL Token mints.
 	const tokenProgram = spl.TOKEN_PROGRAM_ID;
 	const source = spl.getAssociatedTokenAddressSync(mint, keypair.publicKey, false, tokenProgram);
 	const destination = spl.getAssociatedTokenAddressSync(mint, new web3.PublicKey(accept.payTo), true, tokenProgram);
 	const feePayer = accept.extra?.feePayer ? new web3.PublicKey(accept.extra.feePayer) : keypair.publicKey;
-	const { blockhash } = await connection.getLatestBlockhash('confirmed');
+	const { blockhash } = await rpc.getLatestBlockhash();
 	const message = new web3.TransactionMessage({
 		payerKey: feePayer,
 		recentBlockhash: blockhash,

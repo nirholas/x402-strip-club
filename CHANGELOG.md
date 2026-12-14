@@ -48,6 +48,12 @@ All notable changes to this project are documented here. The format follows
 - Graceful shutdown waits up to 70 s so a payment being settled can confirm;
   `docker-compose.yml` and the systemd unit allow for it.
 - A paid tip whose ledger write fails still reaches the live stream.
+- Node 22 or newer is required (`engines`); Node 20 reached end of life in
+  April 2026. CI tests on Node 22 and 24, and every GitHub Action is pinned to
+  a commit.
+- The stdio MCP payer fetches its blockhash with the club's own RPC client;
+  jayson's `uuid` is overridden to 11.1.1 (npm audit: 9 findings down to 6,
+  the rest unreachable at runtime, see SECURITY notes in AGENT_LEDGER.md).
 - The Postgres store suite runs in CI (it read a different variable than the
   one CI sets).
 - The server warns at startup in x402 mode when it uses the memory store or

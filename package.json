@@ -64,7 +64,7 @@
 		"NOTICE"
 	],
 	"engines": {
-		"node": ">=20"
+		"node": ">=22"
 	},
 	"scripts": {
 		"postinstall": "node -e \"import('./scripts/copy-three-decoders.mjs').catch(() => {})\"",
@@ -91,6 +91,11 @@
 	"dependencies": {
 		"@solana/spl-token": "^0.4.14",
 		"@solana/web3.js": "^1.98.4"
+	},
+	"overrides": {
+		"jayson": {
+			"uuid": "^11.1.1"
+		}
 	},
 	"optionalDependencies": {
 		"postgres": "^3.4.7"
