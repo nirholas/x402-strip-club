@@ -70,7 +70,7 @@ the HTTP 402 directly or through the bundled MCP server (stdio `bin/mcp.mjs`, St
 - [docs] Gemini CLI gallery: `gh repo edit nirholas/x402-strip-club --add-topic gemini-cli-extension`.
 - [docs] Upload `docs/media/banner.png` (1280×640) as the GitHub social preview (Settings → General; web UI only).
 - [docs] Host the docs site + static demo: Pages workflow exists but Actions billing is locked; or set `SITE_URL` and deploy `_site/` elsewhere (scripts/build-site.mjs). Until then the site's canonical URLs point at nirholas.github.io and 404.
-- [docs] Confirm https://three.ws/club's /mcp and API match this repository before launch posts point agents there.
+- [docs] Checked 2026-12-14: three.ws answers the club's paid routes (402 on /api/x402/dance-tip, /.well-known/x402 200), but https://three.ws/mcp is three.ws's own paid MCP server, not the club's, and /club/mcp is the page. Launch posts must not tell people to add three.ws/mcp as the club connector; a hosted club /mcp still needs a deploy (owner).
 - [docs] Open the 5 good-first-issues drafted in docs/launch/listings.md; optionally enable GitHub Discussions.
 - [docs] Post the launch drafts in docs/launch/posts.md (read the name/content-filter note first).
 

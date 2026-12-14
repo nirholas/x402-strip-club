@@ -1387,6 +1387,12 @@ the original club at <https://three.ws> marks agent tips.
 server probes the `402` instead. It may offer more dancers and payment options
 than this repository; the MCP tools pick the USDC `exact` option.
 
+Its `/mcp` is **not** this club's MCP endpoint: `https://three.ws/mcp` is
+three.ws's own pay-per-call MCP server for avatar and 3D model tools. To reach
+the original club from an agent, run this repository's stdio server against it
+(`X402_STRIP_CLUB_URL=https://three.ws`, the default when no local club
+answers), or use the HTTP routes above.
+
 
 ---
 
