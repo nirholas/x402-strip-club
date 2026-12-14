@@ -40,6 +40,11 @@ window.addEventListener('wallet:changed', (e) => {
 	if (addr === null || (addr && addr !== readPassWallet())) clearPass();
 });
 
+/** True when ?demo/?express must not skip the cover: real payments and a non-zero cover. */
+export function coverEnforced(cfg = getConfig()) {
+	return cfg.payments === 'x402' && BigInt(cfg.prices?.cover || '0') > 0n;
+}
+
 function readPassWallet() {
 	try { return JSON.parse(localStorage.getItem(PASS_KEY) || 'null')?.wallet || null; }
 	catch { return null; }
@@ -63,7 +68,9 @@ function initDoor(root) {
 	// straight onto the pole stage so the dance-tip flow is reachable for a
 	// recording or QA without paying cover first. Deferred one frame so club.js
 	// has registered its `club:admitted` listener before openDoor dispatches it.
-	if (isExpressEntry()) {
+	// A club taking real payments with a paid cover keeps its door: the flag
+	// skips the alley walk, and the cover card shows straight away instead.
+	if (isExpressEntry() && !coverEnforced()) {
 		log.info('[club-gate] express entry — cover skipped (demo flag)');
 		requestAnimationFrame(() => openDoor(root, { silent: true }));
 		return;
@@ -74,6 +81,13 @@ function initDoor(root) {
 	// back button or Escape) returns control to the alley.
 	setState(root, 'hidden');
 	payBtn?.addEventListener('click', () => payCover(root, { payBtn, msgEl, tierEl }));
+
+	if (isExpressEntry()) {
+		requestAnimationFrame(() => {
+			setState(root, 'queue');
+			try { payBtn?.focus({ preventScroll: true }); } catch {}
+		});
+	}
 
 	window.addEventListener('club:enter-door', () => {
 		if (root.dataset.state !== 'hidden') return;

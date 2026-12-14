@@ -148,12 +148,15 @@ async function loadTips() {
 function subscribe() {
 	if (typeof EventSource !== 'function') return;
 	let delay = 1000;
+	let lbRefreshTimer = 0;
 	const open = () => {
 		const es = new EventSource(apiUrl('/api/club/tips/stream'));
 		es.addEventListener('hello', () => { delay = 1000; setConnection(true); });
 		es.addEventListener('tip', (e) => {
 			try { renderTip(JSON.parse(e.data), { live: true }); } catch {}
-			refreshLeaderboard();
+			// A burst of tips (agents tip in loops) refreshes the board once.
+			clearTimeout(lbRefreshTimer);
+			lbRefreshTimer = setTimeout(refreshLeaderboard, 1500);
 		});
 		es.addEventListener('presence', (e) => {
 			try { showViewerCount(JSON.parse(e.data)?.count); } catch {}

@@ -9,6 +9,8 @@
 // Enable with any of these query flags on /club:
 //     /club?demo        /club?express        /club?skip-cover
 //
+// On a club taking real x402 payments with a non-zero cover, only the alley walk
+// is skipped: the cover card shows straight away (src/club-gate.js coverEnforced).
 // Only the *entrance gauntlet* is bypassed. The dance tip itself stays a real
 // x402 payment — nothing is faked, no pass is forged, no data is mocked. A
 // normal visit (no flag) is untouched: the alley and the cover door behave

@@ -19,7 +19,7 @@ import {
 } from './core.js';
 import { fromAtomics } from '../../shared/money.js';
 import * as modal from './modal.js';
-import { detectWallets, WALLET_INSTALL_LINKS } from './wallets.js';
+import { detectWallets, onWalletsChanged, WALLET_INSTALL_LINKS } from './wallets.js';
 
 export const CHECKOUT_VERSION = '1.0.0';
 const WALLET_KEY = 'x402:wallet';
@@ -118,6 +118,7 @@ export function createCheckout({
 	doc = globalThis.document,
 	win = globalThis.window,
 	detect = detectWallets,
+	watchWallets = onWalletsChanged,
 	config = getConfig,
 	ui: { openCheckout, showToast } = modal,
 } = {}) {
@@ -267,6 +268,11 @@ export function createCheckout({
 				const wallets = detect(win);
 				if (!wallets.length) {
 					ui.showNoWallet(WALLET_INSTALL_LINKS, () => start());
+					// Extensions can register after the page loaded: move on as soon as one does.
+					const stop = watchWallets(() => {
+						stop?.();
+						if (!closed && run === attempt && detect(win).length) start();
+					});
 					return;
 				}
 				const remembered = choose ? null : readRemembered();

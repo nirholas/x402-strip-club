@@ -67,6 +67,7 @@ import { emptyStateHTML } from './shared/state-kit.js';
 import { createRenderer } from './webgl-support.js';
 import { apiUrl, assetUrl, getConfig, localUrl, mapManifest, priceLabel } from './config.js';
 import { trapFocus } from './shared/focus-trap.js';
+import { fromAtomics } from '../shared/money.js';
 import { dancerMeta } from './club-dancers.js';
 
 // Avatars and clips come from CLUB_ASSET_ORIGIN; the venue, props and audio
@@ -182,11 +183,14 @@ function setStatus(text, { kind = 'info' } = {}) {
 	setStatus._t = setTimeout(() => { statusEl.hidden = true; }, 3500);
 }
 
-function fmtUsd(atomics, decimals = 6) {
-	if (atomics == null) return '';
-	const n = Number(atomics) / 10 ** decimals;
-	if (n < 0.01) return `$${n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}`;
-	return `$${n.toFixed(2)}`;
+// Exact (BigInt) formatting: no float rounding on USDC atomics.
+function fmtUsd(atomics, decimals = getConfig().decimals ?? 6) {
+	if (atomics == null || atomics === '') return '';
+	let s;
+	try { s = fromAtomics(String(atomics), decimals); } catch { return ''; }
+	const [whole, frac = ''] = s.split('.');
+	if (whole === '0' && frac && Number(`0.${frac}`) < 0.01) return `$${s}`;
+	return `$${whole}.${(frac + '00').slice(0, 2)}`;
 }
 
 // Dedupe ring: the local x402 echo and the SSE channel both deliver the same

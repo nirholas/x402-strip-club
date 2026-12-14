@@ -302,6 +302,27 @@ describe('X402.pay', () => {
 		await expect(p).rejects.toMatchObject({ code: 'cancelled' });
 	});
 
+	it('continues by itself when a wallet registers while "no wallet" is shown', async () => {
+		const club = fakeClub();
+		const wallets = [];
+		let notify = null;
+		vi.stubEnv('BASE_URL', '/');
+		vi.stubGlobal('document', { baseURI: BASE });
+		const ui = fakeUi();
+		const cfg = normalizeConfig({ payments: 'x402', rpcProxy: '/api/solana-rpc' });
+		const { pay } = createCheckout({
+			fetchImpl: club.fetchImpl, detect: () => wallets, config: () => cfg, ui, win: {},
+			watchWallets: (cb) => { notify = cb; return () => { notify = null; }; },
+		});
+		const done = pay({ endpoint: '/api/x402/dance-tip?dancer=1&dance=hiphop' });
+		await vi.waitFor(() => expect(ui.log).toContainEqual(['no-wallet']));
+		wallets.push(fakeWallet());
+		notify();
+		const out = await done;
+		expect(out.ok).toBe(true);
+		expect(notify).toBeNull();
+	});
+
 	it('reports a network failure', async () => {
 		const { pay } = await checkout({ club: { fetchImpl: async () => { throw new TypeError('Failed to fetch'); } } });
 		await expect(pay({ endpoint: '/api/x402/dance-tip?dancer=1&dance=hiphop' })).rejects.toMatchObject({ code: 'network' });
