@@ -3,3 +3,6 @@ contact_links:
   - name: Security issue
     url: https://github.com/nirholas/x402-strip-club/security/advisories/new
     about: Report vulnerabilities privately, not in a public issue.
+  - name: Question or help running a club
+    url: https://github.com/nirholas/x402-strip-club/blob/main/SUPPORT.md
+    about: Where to ask, and what to check first (troubleshooting, FAQ).

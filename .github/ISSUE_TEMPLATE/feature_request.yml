@@ -1,0 +1,23 @@
+name: Feature request
+description: An idea for the club, the payments, the MCP server or the docs
+labels: [enhancement, triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: The problem or use case first, then the idea.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Project rules
+      options:
+        - label: The idea keeps the club non-explicit (no nudity, no sexual content).
+          required: true
+        - label: It needs no new runtime dependency, or I explain why one is worth it.

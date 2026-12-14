@@ -1,0 +1,55 @@
+name: Bug report
+description: Something in the club, the server or the MCP server does not work
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Security problems (payments accepted that should not be, keys, XSS)
+        go to a [private advisory](https://github.com/nirholas/x402-strip-club/security/advisories/new), not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      placeholder: |
+        1. CLUB_PAYMENTS=x402 SOLANA_NETWORK=devnet npm start
+        2. Open http://localhost:8787/?express
+        3. Tip Nyx a rumba
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Demo (server, CLUB_PAYMENTS=demo)
+        - x402 on devnet
+        - x402 on mainnet
+        - Static demo (dist-static / GitHub Pages)
+        - MCP server (stdio)
+        - MCP server (remote /mcp)
+    validations:
+      required: true
+  - type: textarea
+    id: health
+    attributes:
+      label: Output of `curl -s <your-club>/api/health`
+      description: Version, mode, network and store. Skip for the static demo.
+      render: json
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: "Node 22, Docker, Chrome 131 + Phantom, macOS"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, console errors or screenshots
+      description: Remove keys, RPC URLs with API keys and wallet secrets first.
