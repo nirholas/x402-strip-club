@@ -403,3 +403,110 @@ describe('x402, recovery', () => {
 		}
 	});
 });
+
+describe('x402, sponsor protection and the payment sweeper', () => {
+	const buyer = Keypair.generate();
+
+	it('stops sponsoring a wallet whose payments keep failing on chain', async () => {
+		const t = await startApp({ env: x402Env({ sponsored: true }) });
+		try {
+			for (let i = 0; i < 5; i++) {
+				await t.store.reservePayment({ signature: `dead-${i}`, route: 'tip', payer: buyer.publicKey.toBase58() });
+				await t.store.updatePaymentStatus(`dead-${i}`, 'pending', 'failed');
+			}
+			const accept = t.accept('tip');
+			const r = await pay(t, TIP, paymentHeader(buildPaymentTx({ buyer, accept }), accept));
+			expect(r.status).toBe(429);
+			expect(r.body.error).toBe('sponsor_refused');
+			expect(r.headers.get('retry-after')).toBe('600');
+			expect(t.rpc.calls.simulate).toHaveLength(0);
+			// another wallet is unaffected
+			const other = Keypair.generate();
+			expect((await pay(t, TIP, paymentHeader(buildPaymentTx({ buyer: other, accept }), accept))).status).toBe(200);
+		} finally {
+			await t.close();
+		}
+	});
+
+	it('self-paid wallets are never refused for past failures (they pay their own fees)', async () => {
+		const t = await startApp({ env: x402Env() });
+		try {
+			for (let i = 0; i < 6; i++) {
+				await t.store.reservePayment({ signature: `own-${i}`, route: 'tip', payer: buyer.publicKey.toBase58() });
+				await t.store.updatePaymentStatus(`own-${i}`, 'pending', 'failed');
+			}
+			const accept = t.accept('tip');
+			expect((await pay(t, TIP, paymentHeader(buildPaymentTx({ buyer, accept }), accept))).status).toBe(200);
+		} finally {
+			await t.close();
+		}
+	});
+
+	it('sweeper: closes what failed or never landed, reports a landed-uncollected payment once and leaves it collectable', async () => {
+		let clock = Date.now() - 20 * 60_000;
+		const store = createMemoryStore({ now: () => clock });
+		const t = await startApp({ env: x402Env(), store });
+		try {
+			const accept = t.accept('tip');
+			const landedTx = buildPaymentTx({ buyer, accept });
+			const landed = encodeBase58(landedTx.signatures[0]);
+			for (const sig of ['never-landed', 'landed-failed', landed]) {
+				await store.reservePayment({ signature: sig, route: 'tip', payer: buyer.publicKey.toBase58() });
+				await store.updatePaymentStatus(sig, 'pending', 'timeout');
+			}
+			clock = Date.now();
+			const statuses = { 'never-landed': null, 'landed-failed': { slot: 1, err: { InstructionError: [2, { Custom: 1 }] }, confirmationStatus: 'confirmed' }, [landed]: { slot: 2, err: null, confirmationStatus: 'confirmed' } };
+			t.rpc.getSignatureStatuses = async (sigs) => sigs.map((s) => statuses[s] ?? null);
+			await t.app.sweepPayments(Date.now());
+			expect((await store.getPayment('never-landed')).status).toBe('failed');
+			expect((await store.getPayment('landed-failed')).status).toBe('failed');
+			expect((await store.getPayment(landed)).status).toBe('timeout');
+			expect(t.app.metrics.get('payments_uncollected_total')).toBe(1);
+			await t.app.sweepPayments(Date.now());
+			expect(t.app.metrics.get('payments_uncollected_total')).toBe(1);
+			// the buyer comes back with the same payment and gets the dance
+			const r = await pay(t, TIP, paymentHeader(landedTx, accept));
+			expect(r.status).toBe(200);
+			expect(r.body.transaction).toBe(landed);
+		} finally {
+			await t.close();
+		}
+	});
+
+	it('sweeper: a recent timeout the chain cannot find yet is left alone', async () => {
+		const t = await startApp({ env: x402Env() });
+		try {
+			await t.store.reservePayment({ signature: 'young', route: 'tip', payer: buyer.publicKey.toBase58() });
+			await t.store.updatePaymentStatus('young', 'pending', 'timeout');
+			t.rpc.getSignatureStatuses = async (sigs) => sigs.map(() => null);
+			await t.app.sweepPayments(Date.now() + 60_000);
+			expect((await t.store.getPayment('young')).status).toBe('timeout');
+		} finally {
+			await t.close();
+		}
+	});
+
+	it('sweeper: retention prunes settled and failed payments older than CLUB_PAYMENTS_RETENTION_DAYS, hourly, only when set', async () => {
+		for (const [env, expected] of [[{ CLUB_PAYMENTS_RETENTION_DAYS: '30' }, 1], [{}, 0]]) {
+			const store = createMemoryStore();
+			const calls = [];
+			store.prunePayments = async (q) => {
+				calls.push(q);
+				return 0;
+			};
+			const t = await startApp({ env: x402Env(env), store });
+			try {
+				const now = Date.now();
+				await t.app.sweepPayments(now);
+				await t.app.sweepPayments(now + 60_000); // within the hour: not again
+				expect(calls).toHaveLength(expected);
+				if (expected) {
+					expect(calls[0].statuses).toEqual(['settled', 'failed']);
+					expect(now - calls[0].before.getTime()).toBe(30 * 86_400_000);
+				}
+			} finally {
+				await t.close();
+			}
+		}
+	});
+});

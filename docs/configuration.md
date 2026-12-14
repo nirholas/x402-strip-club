@@ -36,6 +36,7 @@ Invalid settings stop the server at startup with a message naming the variable.
 | Variable | Default | Description |
 |---|---|---|
 | `DATABASE_URL` | none | Postgres connection string. When set, tips, payments and bans are stored in Postgres and migrations run at startup. When unset, everything is kept in memory and lost on restart. In x402 mode, run exactly one instance with the memory store; the server warns about this at startup |
+| `CLUB_PAYMENTS_RETENTION_DAYS` | none (keep) | Optional. Delete settled and failed payment records older than this many days (checked hourly). Replay protection does not need them once their blockhash expired; keep them as long as your accounting does. The memory store already forgets payments after 24 hours |
 
 Several server instances can share one database. They also share the live room:
 Postgres `LISTEN/NOTIFY` delivers each new tip to every instance's viewers.

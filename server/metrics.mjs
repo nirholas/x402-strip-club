@@ -5,6 +5,7 @@ const HELP = {
 	tips_total: ['counter', 'Dance tips recorded by this instance.'],
 	payments_settled_total: ['counter', 'x402 payments verified and confirmed on chain.'],
 	payments_failed_total: ['counter', 'x402 payment attempts rejected or failed, by reason.'],
+	payments_uncollected_total: ['counter', 'Timed-out x402 payments later seen landed whose buyer had not collected the resource.'],
 	http_requests_total: ['counter', 'HTTP requests by route and status.'],
 	sse_clients: ['gauge', 'Open live tip stream connections.'],
 	presence_viewers: ['gauge', 'Viewers currently counted in the room.'],

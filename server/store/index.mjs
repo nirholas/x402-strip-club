@@ -60,6 +60,12 @@
  *   payment: null, busy: true }: sponsored settlements run one at a time per
  *   wallet so a wallet cannot have many transactions in flight that each
  *   pass simulation alone and fail on chain at the sponsor's expense.
+ * @property {(q: { status: PaymentStatus, updatedBefore?: Date|null, limit?: number }) => Promise<PaymentRecord[]>} listPayments
+ *   oldest update first; for the background sweeper
+ * @property {(q: { payer: string, status: PaymentStatus, since: Date }) => Promise<number>} countPayments
+ *   payments of one payer in a status, updated at or after `since`
+ * @property {(q: { before: Date, statuses: PaymentStatus[] }) => Promise<number>} prunePayments
+ *   delete payments in `statuses` last updated before `before`; returns how many
  * @property {(signature: string) => Promise<PaymentRecord|null>} getPayment
  * @property {(signature: string, from: PaymentStatus|PaymentStatus[], to: PaymentStatus) => Promise<boolean>} updatePaymentStatus  compare-and-set
  * @property {(signature: string, status?: PaymentStatus) => Promise<boolean>} releasePayment  delete a reservation still in `status` (never sent, so safe to retry)

@@ -155,6 +155,25 @@ export async function createPostgresStore({ url, logger, migrate = true, max = 1
 			});
 		},
 
+		async listPayments({ status, updatedBefore = null, limit = 100 }) {
+			const rows = await sql`
+				select * from club_payments
+				where status = ${status} and updated_at < ${updatedBefore ?? new Date('9999-01-01')}
+				order by updated_at asc limit ${limit}
+			`;
+			return rows.map(shapePayment);
+		},
+
+		async countPayments({ payer, status, since }) {
+			const [r] = await sql`select count(*)::int as n from club_payments where payer = ${payer} and status = ${status} and updated_at >= ${since}`;
+			return r?.n ?? 0;
+		},
+
+		async prunePayments({ before, statuses }) {
+			const rows = await sql`delete from club_payments where status = any(${statuses}) and updated_at < ${before} returning signature`;
+			return rows.length;
+		},
+
 		async getPayment(signature) {
 			const [r] = await sql`select * from club_payments where signature = ${signature}`;
 			return r ? shapePayment(r) : null;

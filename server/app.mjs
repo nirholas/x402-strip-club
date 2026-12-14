@@ -38,6 +38,19 @@ export const RPC_ALLOWLIST = Object.freeze([
 ]);
 const RPC_MAX_BATCH = 10;
 
+/**
+ * Sponsored fees: a wallet whose payments keep landing failed costs the
+ * sponsor a fee each time. After this many on-chain failures in the window the
+ * club stops sponsoring that wallet until the window passes.
+ */
+export const SPONSOR_FAILURE_LIMIT = 5;
+export const SPONSOR_FAILURE_WINDOW_MS = 60 * 60 * 1000;
+
+/** Background sweep of `timeout` payments (bookkeeping only; see sweepPayments). */
+export const SWEEP_INTERVAL_MS = 60_000;
+/** A `timeout` the chain still cannot find after this long never landed. */
+export const TIMEOUT_GIVE_UP_MS = 10 * 60 * 1000;
+
 const LEADERBOARD_WINDOWS = Object.freeze({ hour: 3_600_000, day: 86_400_000, week: 604_800_000, all: null });
 
 const MCP_CORS = Object.freeze({
@@ -120,6 +133,50 @@ export function createApp({
 	metrics.gauge('presence_viewers', () => presence.count);
 
 	const unsubscribe = store.onTip((tip) => hub.broadcast('tip', tipRow(tip)));
+
+	// ── payment sweeper ──────────────────────────────────────────────────
+	// Bookkeeping for payments nobody came back for. It never delivers or
+	// marks a payment settled: a landed `timeout` stays collectable by the
+	// buyer's retry (same payment header). It closes the ones that can never
+	// land, reports landed-but-uncollected ones once, and applies the optional
+	// retention for old settled/failed rows.
+	const reportedUncollected = new Set();
+	let lastPrune = 0;
+	let sweeping = false;
+	async function sweepPayments(now = Date.now()) {
+		if (sweeping || config.payments !== 'x402') return;
+		sweeping = true;
+		try {
+			const due = await store.listPayments({ status: 'timeout', updatedBefore: new Date(now - 30_000), limit: 50 });
+			for (const p of due) {
+				const state = await recheckPayment(rpc, p.signature);
+				if (state === 'failed') {
+					await store.updatePaymentStatus(p.signature, 'timeout', 'failed');
+				} else if (state === 'confirmed') {
+					if (!reportedUncollected.has(p.signature)) {
+						if (reportedUncollected.size > 10_000) reportedUncollected.clear();
+						reportedUncollected.add(p.signature);
+						metrics.inc('payments_uncollected_total');
+						logger.warn('a payment landed but the buyer has not collected it yet (it stays collectable with the same payment header)', { signature: p.signature, payer: p.payer, route: p.route, amount: p.amount_atomics });
+					}
+				} else if (now - Date.parse(p.updated_at) > TIMEOUT_GIVE_UP_MS) {
+					// Not on chain long after its blockhash expired: it never landed.
+					await store.updatePaymentStatus(p.signature, 'timeout', 'failed');
+				}
+			}
+			if (config.paymentsRetentionDays && now - lastPrune > 3_600_000) {
+				lastPrune = now;
+				const removed = await store.prunePayments({ before: new Date(now - config.paymentsRetentionDays * 86_400_000), statuses: ['settled', 'failed'] });
+				if (removed) logger.info('payments pruned', { removed, olderThanDays: config.paymentsRetentionDays });
+			}
+		} catch (err) {
+			logger.warn('payment sweep failed', { err });
+		} finally {
+			sweeping = false;
+		}
+	}
+	const sweepTimer = setInterval(() => sweepPayments(), SWEEP_INTERVAL_MS);
+	sweepTimer.unref?.();
 	const broadcastPresence = () => hub.broadcast('presence', { count: presence.count });
 	// Viewers who close a tab stop heartbeating; notice them leaving.
 	const pruneTimer = setInterval(() => {
@@ -139,7 +196,7 @@ export function createApp({
 		const status = err?.status ?? 402;
 		const body = paymentRequired(config, { kind, url: ctx.resourceUrl, error: err?.code ?? 'payment_required', message: err?.message });
 		const headers = { 'PAYMENT-REQUIRED': encodeHeader(body) };
-		if (status === 503 || status === 429) headers['Retry-After'] = '2';
+		if (status === 503 || status === 429) headers['Retry-After'] = String(err?.retryAfterSec ?? 2);
 		// Machine-readable twin of the message: the outcome is not known yet,
 		// and the buyer should repeat the request with the SAME payment header
 		// (not sign a new one) to learn it.
@@ -201,6 +258,12 @@ export function createApp({
 	/** Reserve the signature, settle it, record the outcome. Throws PaymentError. */
 	async function settleOnce(kind, verified) {
 		const { signature } = verified;
+		if (verified.sponsored && verified.payer) {
+			const failures = await store.countPayments({ payer: verified.payer, status: 'failed', since: new Date(Date.now() - SPONSOR_FAILURE_WINDOW_MS) });
+			if (failures >= SPONSOR_FAILURE_LIMIT) {
+				throw Object.assign(new PaymentError('sponsor_refused', `This wallet's recent payments failed on chain ${failures} times, so the club is not sponsoring its network fees for now. Check its USDC balance and try again within the hour.`, 429), { retryAfterSec: 600 });
+			}
+		}
 		const staleBefore = new Date(Date.now() - stalePendingMs);
 		const { reserved, payment, busy } = await store.reservePayment({
 			signature, route: kind, payer: verified.payer, amount_atomics: verified.amount, network: config.caip2,
@@ -736,11 +799,13 @@ export function createApp({
 		metrics,
 		presence,
 		hub,
+		sweepPayments,
 		/** Ends live streams and timers. Does not close the store (the caller owns it). */
 		close() {
 			if (closed) return;
 			closed = true;
 			clearInterval(pruneTimer);
+			clearInterval(sweepTimer);
 			unsubscribe();
 			hub.close();
 			for (const h of mcpHandlers.values()) {

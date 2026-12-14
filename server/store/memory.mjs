@@ -142,6 +142,35 @@ export function createMemoryStore({ now = () => Date.now() } = {}) {
 			return { reserved: true, payment: { ...record } };
 		},
 
+		async listPayments({ status, updatedBefore = null, limit = 100 }) {
+			const cutoff = updatedBefore ? updatedBefore.getTime() : Infinity;
+			return [...payments.values()]
+				.filter((p) => p.status === status && Date.parse(p.updated_at) < cutoff)
+				.sort((a, b) => (a.updated_at < b.updated_at ? -1 : a.updated_at > b.updated_at ? 1 : 0))
+				.slice(0, limit)
+				.map((p) => ({ ...p }));
+		},
+
+		async countPayments({ payer, status, since }) {
+			const cutoff = since.getTime();
+			let n = 0;
+			for (const p of payments.values()) if (p.payer === payer && p.status === status && Date.parse(p.updated_at) >= cutoff) n++;
+			return n;
+		},
+
+		async prunePayments({ before, statuses }) {
+			const cutoff = before.getTime();
+			let n = 0;
+			for (const [sig, p] of payments) {
+				if (statuses.includes(p.status) && Date.parse(p.updated_at) < cutoff) {
+					payments.delete(sig);
+					trackPending(p, false);
+					n++;
+				}
+			}
+			return n;
+		},
+
 		async getPayment(signature) {
 			const p = payments.get(signature);
 			return p ? { ...p } : null;

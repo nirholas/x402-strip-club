@@ -199,7 +199,7 @@ Tabs send this every 15 seconds; a tab that stops is dropped after 30 seconds.
 | `GET /.well-known/x402` | The paid resources and their current `accepts`, for x402 clients and agent directories |
 | `GET /openapi.json` | OpenAPI 3.1 description of the API |
 | `GET /llms.txt` | A plain-text guide for language models |
-| `GET /metrics` | Prometheus metrics: tips, settled and failed payments by reason, SSE clients, viewers, requests by route and status. Needs `Authorization: Bearer <CLUB_METRICS_TOKEN>` when that is set |
+| `GET /metrics` | Prometheus metrics: tips, settled and failed payments by reason, landed-but-uncollected payments, SSE clients, viewers, requests by route and status. Needs `Authorization: Bearer <CLUB_METRICS_TOKEN>` when that is set |
 
 ## Admin
 

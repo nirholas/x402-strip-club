@@ -205,6 +205,12 @@ function buildConfig(env, problems) {
 
 	const adminToken = str(env.CLUB_ADMIN_TOKEN) || null;
 	if (adminToken && adminToken.length < 16) problems.push('CLUB_ADMIN_TOKEN must be at least 16 characters (it guards the ban list)');
+	const retentionRaw = str(env.CLUB_PAYMENTS_RETENTION_DAYS);
+	let paymentsRetentionDays = null;
+	if (retentionRaw) {
+		if (/^\d+$/.test(retentionRaw) && Number(retentionRaw) >= 1) paymentsRetentionDays = Number(retentionRaw);
+		else problems.push(`CLUB_PAYMENTS_RETENTION_DAYS must be a whole number of days, at least 1, got "${retentionRaw}"`);
+	}
 	const metricsToken = str(env.CLUB_METRICS_TOKEN) || null;
 	if (metricsToken && metricsToken.length < 16) problems.push('CLUB_METRICS_TOKEN must be at least 16 characters');
 
@@ -231,6 +237,7 @@ function buildConfig(env, problems) {
 		trustProxy: trustRaw === '1' || trustRaw.toLowerCase() === 'true',
 		adminToken,
 		metricsToken,
+		paymentsRetentionDays,
 		logLevel,
 		version: readVersion(),
 		staticDir: resolve(ROOT, 'dist'),

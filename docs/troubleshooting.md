@@ -49,6 +49,13 @@ Only when the club sponsors fees: the same wallet already has a payment
 settling. Wait for `Retry-After` (2 seconds) and send the request again. Clients
 that tip in parallel from one wallet should queue their payments.
 
+## `sponsor_refused` (429)
+
+The club sponsors network fees, and this wallet's payments failed on chain 5
+times in the last hour (usually: not enough USDC). The club stops paying fees for
+it for the rest of the hour. Top up the wallet's USDC and try again after
+`Retry-After` (10 minutes).
+
 ## `wrong_network`: "… is not on Solana devnet"
 
 The wallet's account is on a different Solana network from the club. Switch the

@@ -113,6 +113,27 @@ describe.each(targets)('%s store', (_kind, make) => {
 		expect((await store.reservePayment({ signature: sig(7), route: 'tip', payer, exclusivePayer: true })).reserved).toBe(true);
 	});
 
+	it('lists, counts and prunes payments by status and age', async () => {
+		const payer = `sweep-${Math.random()}`;
+		const sig = (n) => `sw-${n}-${payer}`;
+		for (const n of [1, 2, 3]) await store.reservePayment({ signature: sig(n), route: 'tip', payer });
+		await store.updatePaymentStatus(sig(1), 'pending', 'timeout');
+		await store.updatePaymentStatus(sig(2), 'pending', 'failed');
+		await store.updatePaymentStatus(sig(3), 'pending', 'failed');
+		const future = new Date(Date.now() + 60_000);
+		const timeouts = await store.listPayments({ status: 'timeout', updatedBefore: future, limit: 1000 });
+		expect(timeouts.map((p) => p.signature)).toContain(sig(1));
+		expect((await store.listPayments({ status: 'timeout', updatedBefore: new Date(0) })).map((p) => p.signature)).not.toContain(sig(1));
+		expect(await store.countPayments({ payer, status: 'failed', since: new Date(Date.now() - 60_000) })).toBe(2);
+		expect(await store.countPayments({ payer, status: 'failed', since: future })).toBe(0);
+		// pruning by status and age leaves everything else alone
+		expect(await store.prunePayments({ before: new Date(0), statuses: ['failed'] })).toBe(0);
+		const removed = await store.prunePayments({ before: future, statuses: ['failed'] });
+		expect(removed).toBeGreaterThanOrEqual(2);
+		expect(await store.getPayment(sig(2))).toBeNull();
+		expect((await store.getPayment(sig(1))).status).toBe('timeout');
+	});
+
 	it('bans', async () => {
 		const wallet = `W${Math.random()}`;
 		await store.addBan({ wallet, reason: 'r1' });

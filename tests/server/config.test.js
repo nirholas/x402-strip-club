@@ -88,6 +88,10 @@ describe('loadConfig', () => {
 		bad[40] ^= 1;
 		expect(problemsOf({ CLUB_FEE_PAYER_KEY: JSON.stringify(bad) }).join()).toMatch(/corrupt/);
 		expect(problemsOf({ CLUB_FEE_PAYER_KEY: '/no/such/file.json' }).join()).toMatch(/CLUB_FEE_PAYER_KEY/);
+		expect(loadConfig({ CLUB_PAYMENTS_RETENTION_DAYS: '30' }).paymentsRetentionDays).toBe(30);
+		expect(loadConfig({}).paymentsRetentionDays).toBeNull();
+		expect(problemsOf({ CLUB_PAYMENTS_RETENTION_DAYS: '0' }).join()).toMatch(/at least 1/);
+		expect(problemsOf({ CLUB_PAYMENTS_RETENTION_DAYS: '1.5' }).join()).toMatch(/whole number/);
 		// a malformed secret is reported without echoing any of it
 		const leaked = problemsOf({ CLUB_FEE_PAYER_KEY: '[12,34,56,TOPSECRETKEYMATERIAL]' }).join();
 		expect(leaked).toMatch(/not a JSON array/);

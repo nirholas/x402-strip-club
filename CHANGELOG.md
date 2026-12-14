@@ -32,6 +32,8 @@ All notable changes to this project are documented here. The format follows
 - A transaction that is already on chain but was never settled by this store
   (another instance, or the memory store after a restart) is refused as
   `replayed` instead of delivering a second dance or door pass.
+- Sponsored fees: a wallet whose payments fail on chain 5 times in an hour is
+  refused sponsorship for the rest of the hour (`sponsor_refused`, 429).
 - Remote MCP (`/mcp`): a JSON-RPC batch holds at most 20 messages and runs 4
   at a time; each tool call's loopback request is rate-limited as the real
   caller, not as 127.0.0.1 shared by everyone.
@@ -87,6 +89,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Background sweep of timed-out payments every minute: ones that can no longer
+  land are closed; landed-but-uncollected ones stay collectable and are counted
+  in `payments_uncollected_total`. Optional `CLUB_PAYMENTS_RETENTION_DAYS`
+  prunes old settled/failed payment records. Migration `002` adds an index.
 - `CLUB_METRICS_TOKEN`: when set, `/metrics` requires
   `Authorization: Bearer <token>`.
 - PNG app icons (180, 192, 512 and maskable 512) for iOS and install prompts,

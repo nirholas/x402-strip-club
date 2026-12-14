@@ -155,6 +155,15 @@ When the club sponsors fees (`CLUB_FEE_PAYER_KEY`), it settles one payment at a
 time per paying wallet: a second payment from the same wallet while one is in
 flight gets `429 payment_in_progress` with `Retry-After: 2`. This stops a buyer
 from making the sponsor pay fees for many transactions that cannot all succeed.
+If a wallet's payments still fail on chain 5 times within an hour, the club stops
+sponsoring that wallet for the rest of the hour (`429 sponsor_refused`,
+`Retry-After: 600`).
+
+Payments that timed out and were never retried are checked in the background
+every minute. Ones that can no longer land are closed. Ones that landed stay
+collectable: the buyer's retry with the same payment header still delivers the
+resource. Each is counted once in `payments_uncollected_total` on `/metrics`
+and logged as a warning, so the operator sees paid but undelivered resources.
 
 ### 5. The receipt
 
@@ -191,6 +200,7 @@ The tip is written to the store and broadcast to everyone in the room.
 | `settlement_failed` | 402 | The transaction landed on chain but failed |
 | `settlement_timeout` | 402 | The transaction was not seen confirmed in time. It may still land: resend the same payment once (`retrySamePayment: true`). If its blockhash expired it can no longer land; then pay again |
 | `payment_in_progress` | 429 | Sponsored mode only: another payment from this wallet is still settling. Retry after `Retry-After` seconds |
+| `sponsor_refused` | 429 | Sponsored mode only: this wallet's payments failed on chain 5 times in the last hour, so the club does not sponsor its fees for now. Check its USDC balance; retry after `Retry-After` (600 s) |
 | `fee_sponsor_unavailable` | 503 | The server's fee payer is out of SOL; nothing was charged |
 | `rpc_unavailable` | 503 | The server could not reach its Solana RPC; nothing was sent |
 
