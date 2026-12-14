@@ -276,6 +276,24 @@ describe('verifyPayment: sponsored fee payer', () => {
 		expect(reason(() => verify(tx, { config: sponsored }))).toBe('bad_signature');
 	});
 
+	it('requires a compute unit limit when a sponsored payment sets a price', () => {
+		const tx = buildPaymentTx({ buyer, accept: sponsoredAccept, cuLimit: null });
+		expect(reason(() => verify(tx, { config: sponsored }))).toBe('compute_budget_exceeded');
+		// no price, no priority fee: the base fee alone is bounded
+		expect(verify(buildPaymentTx({ buyer, accept: sponsoredAccept, cuLimit: null, cuPrice: null }), { config: sponsored }).sponsored).toBe(true);
+	});
+
+	it('checks without co-signing when given only the sponsor public key (buyer-side inspection)', () => {
+		const tx = buildPaymentTx({ buyer, accept: sponsoredAccept });
+		const raw = tx.serialize();
+		const v = verifyTransaction(raw, { accept: sponsoredAccept, feePayer: { publicKey: FEE_PAYER.publicKey.toBase58() } });
+		expect(v.payer).toBe(buyer.publicKey.toBase58());
+		expect(Buffer.from(v.txBase64, 'base64').equals(Buffer.from(raw))).toBe(true);
+		// a prepared transaction with something extra in it fails the same rules
+		const evil = buildPaymentTx({ buyer, accept: sponsoredAccept, extraIxs: [SystemProgram.transfer({ fromPubkey: buyer.publicKey, toPubkey: FEE_PAYER.publicKey, lamports: 1 })] });
+		expect(reason(() => verifyTransaction(evil.serialize(), { accept: sponsoredAccept, feePayer: { publicKey: FEE_PAYER.publicKey.toBase58() } }))).toBe('disallowed_instruction');
+	});
+
 	it('verifyTransaction is usable alone', () => {
 		const tx = buildPaymentTx({ buyer, accept: sponsoredAccept });
 		const v = verifyTransaction(tx.serialize(), { accept: sponsoredAccept, feePayer: sponsored.feePayer });

@@ -10,13 +10,18 @@
 //   shape      no address lookup tables; the message re-serializes to exactly
 //              the bytes that were signed
 //   program    instructions are only: ComputeBudget setComputeUnitLimit and
-//              setComputeUnitPrice (each at most once, under the caps), at most
+//              setComputeUnitPrice (each at most once, under the caps; the
+//              limit is required when the club sponsors fees), at most
 //              one Associated Token Account createIdempotent for the payTo
 //              ATA, and exactly one TransferChecked (Token or Token-2022)
 //   transfer   mint = asset, destination = ATA(payTo, mint, program),
 //              amount = price exactly, decimals = 6, authority signs
 //   fee payer  sponsored: the server's key, referenced by no instruction,
 //              co-signed here; self-pay: the transfer authority
+//
+// A buyer can run the same checks on a transaction someone else built (the
+// checkout's prepare step) before handing it over: pass the sponsor as
+// `{ publicKey }` with no secretKey and nothing is co-signed.
 //   signatures every signer other than the server has a valid Ed25519
 //              signature over the message bytes
 //
@@ -137,7 +142,8 @@ function readShortVec(bytes, offset) {
  * The transaction-level rules. Exported for tests and for the checkout's
  * encode step, which checks a wallet-signed transaction before wrapping it.
  * @param {Uint8Array} raw serialized transaction
- * @param {{ accept: any, feePayer?: { publicKey: string, secretKey: Uint8Array } | null }} p
+ * @param {{ accept: any, feePayer?: { publicKey: string, secretKey?: Uint8Array } | null }} p
+ *   feePayer without secretKey: check only, leave the sponsor's slot unsigned
  * @returns {VerifiedPayment}
  */
 export function verifyTransaction(raw, { accept, feePayer = null }) {
@@ -249,6 +255,11 @@ export function verifyTransaction(raw, { accept, feePayer = null }) {
 			if (ix.accountKeyIndexes.includes(0)) fail('fee_payer_misuse', 'The club fee payer may not appear in any instruction.');
 		}
 		if (numSigners !== 2) fail('bad_signature', 'A sponsored payment has exactly two signers: the club fee payer and the buyer.');
+		// Without an explicit limit the runtime budgets 200k CU per instruction,
+		// which multiplies the priority fee the sponsor pays past the cap above.
+		if (cuLimit === null && cuPrice !== null) {
+			fail('compute_budget_exceeded', `A sponsored payment that sets a compute unit price must also set a compute unit limit (at most ${MAX_COMPUTE_UNIT_LIMIT}).`);
+		}
 	} else {
 		if (feePayerKey !== transfer.authority) fail('fee_payer_misuse', 'This club does not sponsor fees: the buyer (transfer authority) must be the fee payer.');
 		if (numSigners !== 1) fail('bad_signature', 'A self-paid payment has exactly one signer: the buyer.');
@@ -264,7 +275,7 @@ export function verifyTransaction(raw, { accept, feePayer = null }) {
 	}
 
 	let signed = raw;
-	if (sponsored) {
+	if (sponsored && feePayer.secretKey) {
 		signed = new Uint8Array(raw);
 		signed.set(signEd25519(messageBytes, feePayer.secretKey.subarray(0, 32)), sigLen);
 	}

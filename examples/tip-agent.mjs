@@ -34,12 +34,15 @@ import {
 	TransactionMessage,
 	VersionedTransaction,
 } from '@solana/web3.js';
-import { createTransferCheckedInstruction, getAssociatedTokenAddressSync } from '@solana/spl-token';
+import { createTransferCheckedInstruction, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from '@solana/spl-token';
 
+// Circle's USDC mint per network. The script only ever pays in these: the
+// 402's `extra.name` is the club's own label and proves nothing.
 const NETWORKS = {
-	'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp': { name: 'mainnet', rpc: 'https://api.mainnet-beta.solana.com', explorer: (s) => `https://solscan.io/tx/${s}` },
-	'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1': { name: 'devnet', rpc: 'https://api.devnet.solana.com', explorer: (s) => `https://solscan.io/tx/${s}?cluster=devnet` },
+	'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp': { name: 'mainnet', usdc: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', rpc: 'https://api.mainnet-beta.solana.com', explorer: (s) => `https://solscan.io/tx/${s}` },
+	'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1': { name: 'devnet', usdc: '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU', rpc: 'https://api.devnet.solana.com', explorer: (s) => `https://solscan.io/tx/${s}?cluster=devnet` },
 };
+const USDC_DECIMALS = 6;
 
 const { values: opts } = parseArgs({
 	options: {
@@ -76,6 +79,19 @@ async function main() {
 		? `${origin}/api/x402/club-cover`
 		: `${origin}/api/x402/dance-tip?dancer=${encodeURIComponent(opts.dancer)}&dance=${encodeURIComponent(opts.dance)}`;
 
+	// A dry run must not book anything: in demo mode (or on a free door) the
+	// paid route answers 200 and books, so ask the club's config first. Hosts
+	// without /api/club/config fall through to the GET, which in x402 mode
+	// only returns the 402 quote.
+	if (opts['dry-run']) {
+		const cfg = await fetch(`${origin}/api/club/config`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+		const price = cfg?.prices?.[opts.cover ? 'cover' : 'tip'];
+		if (cfg && (cfg.payments !== 'x402' || price === '0')) {
+			console.log(cfg.payments !== 'x402' ? 'Demo mode: tips are free; nothing would be paid.' : 'This resource is free right now; nothing would be paid.');
+			return console.log('--dry-run: nothing booked, nothing signed.');
+		}
+	}
+
 	// 1. Ask. A free resource (demo mode, free door) answers right away.
 	console.log(`GET ${resource}`);
 	const first = await fetch(resource);
@@ -90,18 +106,20 @@ async function main() {
 	// 2. Read the price.
 	const header = first.headers.get('payment-required');
 	const required = header ? unb64json(header) : await first.json();
-	const accept = required.accepts?.find((a) => a.scheme === 'exact' && NETWORKS[a.network]);
-	if (!accept) die(`no Solana "exact" option in accepts: ${JSON.stringify(required.accepts)}`);
+	const accept = required.accepts?.find((a) => a?.scheme === 'exact' && NETWORKS[a.network]?.usdc === a.asset
+		&& (a.extra?.decimals == null || Number(a.extra.decimals) === USDC_DECIMALS) && /^\d{1,20}$/.test(String(a.amount)));
+	if (!accept) die(`no Solana "exact" USDC option in accepts: ${JSON.stringify(required.accepts)}`);
 	const net = NETWORKS[accept.network];
-	const decimals = accept.extra?.decimals ?? 6;
+	const decimals = USDC_DECIMALS;
 	console.log(`\n402: ${required.resource?.description ?? resource}`);
-	console.log(`  price     ${usdc(accept.amount, decimals)} ${accept.extra?.name ?? 'tokens'} (${accept.amount} atomics)`);
+	console.log(`  price     ${usdc(accept.amount, decimals)} USDC (${accept.amount} atomics)`);
 	console.log(`  network   ${net.name} (${accept.network})`);
 	console.log(`  pay to    ${accept.payTo}`);
 	console.log(`  asset     ${accept.asset}`);
 	console.log(`  fees      ${accept.extra?.feePayer ? `sponsored by ${accept.extra.feePayer}` : 'paid by you (a few thousand lamports of SOL)'}`);
 	if (opts['dry-run']) return console.log('\n--dry-run: nothing signed.');
 
+	if (!(Number(opts['max-usdc']) >= 0)) die(`--max-usdc must be a number, got ${opts['max-usdc']}`);
 	if (Number(accept.amount) / 10 ** decimals > Number(opts['max-usdc'])) {
 		die(`the price is above --max-usdc ${opts['max-usdc']}; refusing to pay`);
 	}
@@ -134,9 +152,7 @@ async function main() {
 async function buildPayment(accept, agent, resourceUrl, rpcUrl) {
 	const connection = new Connection(rpcUrl, 'confirmed');
 	const mint = new PublicKey(accept.asset);
-	const mintInfo = await connection.getAccountInfo(mint);
-	if (!mintInfo) die(`mint ${accept.asset} not found on ${rpcUrl}`);
-	const tokenProgram = mintInfo.owner; // Token or Token-2022, whichever owns the mint
+	const tokenProgram = TOKEN_PROGRAM_ID; // Circle's USDC is a classic SPL Token mint
 	const source = getAssociatedTokenAddressSync(mint, agent.publicKey, false, tokenProgram);
 	const destination = getAssociatedTokenAddressSync(mint, new PublicKey(accept.payTo), true, tokenProgram);
 	const feePayer = accept.extra?.feePayer ? new PublicKey(accept.extra.feePayer) : agent.publicKey;
@@ -149,7 +165,7 @@ async function buildPayment(accept, agent, resourceUrl, rpcUrl) {
 			// the same transaction (which the chain and the club treat as one payment).
 			ComputeBudgetProgram.setComputeUnitLimit({ units: 20_000 + Math.floor(Math.random() * 10_000) }),
 			ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000 + Math.floor(Math.random() * 1_000) }),
-			createTransferCheckedInstruction(source, mint, destination, agent.publicKey, BigInt(accept.amount), accept.extra?.decimals ?? 6, [], tokenProgram),
+			createTransferCheckedInstruction(source, mint, destination, agent.publicKey, BigInt(accept.amount), USDC_DECIMALS, [], tokenProgram),
 		],
 	}).compileToV0Message();
 	const tx = new VersionedTransaction(message);
@@ -179,11 +195,24 @@ async function payViaCheckout(origin, accept, agent, resourceUrl) {
 	const prepared = await post('prepare', { accept, buyer: agent.publicKey.toBase58() });
 	const tx = VersionedTransaction.deserialize(Buffer.from(prepared.tx_base64, 'base64'));
 	tx.sign([agent]);
-	const { x_payment } = await post('encode', {
-		accept,
-		signed_tx_base64: Buffer.from(tx.serialize()).toString('base64'),
-		resource_url: resourceUrl,
-	});
+	const signed = Buffer.from(tx.serialize()).toString('base64');
+	// Never hand over a transaction someone else built without reading it: run
+	// the club's own verifier on it (only compute budget + one USDC transfer of
+	// exactly the price to payTo, signed by this agent, fee payer as quoted).
+	// Signing alone sends nothing; this check decides whether it leaves.
+	const { verifyTransaction } = await import('../server/x402/verify.mjs');
+	let checked;
+	try {
+		checked = verifyTransaction(new Uint8Array(Buffer.from(signed, 'base64')), {
+			accept,
+			feePayer: accept.extra?.feePayer ? { publicKey: accept.extra.feePayer } : null,
+		});
+	} catch (err) {
+		die(`the club prepared a transaction this agent will not sign off on: ${err.message}`);
+	}
+	if (checked.payer !== agent.publicKey.toBase58()) die('the prepared transaction is not paid by this agent');
+	const { x_payment } = await post('encode', { accept, signed_tx_base64: signed, resource_url: resourceUrl });
+	if (unb64json(x_payment)?.payload?.transaction !== signed) die('the club wrapped a different transaction than the one signed here');
 	return x_payment;
 }
 

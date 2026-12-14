@@ -28,7 +28,6 @@ const TIP_PATH = '/api/x402/dance-tip';
 const COVER_PATH = '/api/x402/club-cover';
 const DANCE_KEYS = Object.keys(STYLES);
 const LEADERBOARD_WINDOWS = ['hour', 'day', 'week', 'all'];
-const USDC_MINTS = new Set(Object.values(NETWORKS).map((n) => n.usdcMint));
 
 // ── HTTP client ──────────────────────────────────────────────────────────
 
@@ -165,13 +164,24 @@ function stylesFrom(cfg) {
 	return cfg.styles.map((s) => ({ ...(shared.get(s.key) ?? { kind: s.pole ? 'pole' : 'free-floor' }), ...s }));
 }
 
-/** Pick the USDC `exact` Solana accept from a PaymentRequired. */
+/**
+ * Pick the USDC `exact` Solana accept from a PaymentRequired. Only Circle's
+ * USDC mint for the accept's own network qualifies: a label such as
+ * `extra.name: "USDC"` is chosen by the club and proves nothing, and the spend
+ * caps are only meaningful for a 6-decimal dollar token.
+ */
 export function pickAccept(required) {
 	const accepts = Array.isArray(required?.accepts) ? required.accepts : [];
-	const solana = accepts.filter((a) => a?.scheme === 'exact' && networkByName(a.network));
-	return solana.find((a) => USDC_MINTS.has(a.asset) && a.asset === networkByName(a.network).usdcMint)
-		?? solana.find((a) => a.extra?.name === 'USDC')
-		?? null;
+	return accepts.find((a) => a?.scheme === 'exact' && isUsdcAccept(a)) ?? null;
+}
+
+/** True when an accept charges Circle USDC (6 decimals) on a supported Solana network. */
+export function isUsdcAccept(accept) {
+	const net = networkByName(accept?.network);
+	if (!net || accept.asset !== net.usdcMint) return false;
+	const decimals = accept.extra?.decimals;
+	if (decimals != null && Number(decimals) !== USDC_DECIMALS) return false;
+	return /^[0-9]{1,20}$/.test(String(accept.amount ?? ''));
 }
 
 /** Summarise an accept for humans and models. */
@@ -298,6 +308,9 @@ export async function loadPayerFromEnv(env = process.env) {
  * base64 PaymentPayload (the PAYMENT-SIGNATURE header value).
  */
 export async function buildSvmPayment({ accept, payer, resourceUrl, rpcUrl, fetchImpl = globalThis.fetch }) {
+	// Defence in depth: whatever picked this accept, the agent's key only ever
+	// signs a transfer of the network's USDC.
+	if (!isUsdcAccept(accept)) throw new Error(`Refusing to pay in ${String(accept?.asset).slice(0, 60)}: only USDC on Solana mainnet or devnet is paid`);
 	let web3;
 	let spl;
 	try {
@@ -308,17 +321,11 @@ export async function buildSvmPayment({ accept, payer, resourceUrl, rpcUrl, fetc
 		throw new Error('Paying needs @solana/web3.js and @solana/spl-token, which are not installed here. Run the npm package instead (npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp) or run `npm install` in the repository');
 	}
 	const net = networkByName(accept.network);
-	if (!net) throw new Error(`Unsupported network ${accept.network}`);
 	const keypair = web3.Keypair.fromSecretKey(payer.secretKey);
 	const connection = new web3.Connection(rpcUrl ?? net.defaultRpc, { commitment: 'confirmed', fetch: fetchImpl });
 	const mint = new web3.PublicKey(accept.asset);
-	// Circle's USDC mints are classic SPL Token; anything else asks the chain.
-	let tokenProgram = spl.TOKEN_PROGRAM_ID;
-	if (!USDC_MINTS.has(accept.asset)) {
-		const info = await connection.getAccountInfo(mint);
-		if (!info) throw new Error(`Mint ${accept.asset} not found on ${net.name}`);
-		tokenProgram = info.owner;
-	}
+	// Circle's USDC mints are classic SPL Token mints.
+	const tokenProgram = spl.TOKEN_PROGRAM_ID;
 	const source = spl.getAssociatedTokenAddressSync(mint, keypair.publicKey, false, tokenProgram);
 	const destination = spl.getAssociatedTokenAddressSync(mint, new web3.PublicKey(accept.payTo), true, tokenProgram);
 	const feePayer = accept.extra?.feePayer ? new web3.PublicKey(accept.extra.feePayer) : keypair.publicKey;
@@ -330,7 +337,7 @@ export async function buildSvmPayment({ accept, payer, resourceUrl, rpcUrl, fetc
 			// Jitter keeps two identical tips in one blockhash from being the same transaction.
 			web3.ComputeBudgetProgram.setComputeUnitLimit({ units: 20_000 + Math.floor(Math.random() * 10_000) }),
 			web3.ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000 + Math.floor(Math.random() * 1_000) }),
-			spl.createTransferCheckedInstruction(source, mint, destination, keypair.publicKey, BigInt(accept.amount), accept.extra?.decimals ?? USDC_DECIMALS, [], tokenProgram),
+			spl.createTransferCheckedInstruction(source, mint, destination, keypair.publicKey, BigInt(accept.amount), USDC_DECIMALS, [], tokenProgram),
 		],
 	}).compileToV0Message();
 	const tx = new web3.VersionedTransaction(message);
@@ -428,13 +435,16 @@ async function paidCall(ctx, { kind, path, maxUsdc }) {
 		hold.commit();
 		return result(`The paid request failed in flight (${err.message}). The payment may have settled; check recent_tips before retrying.`, { ok: false, paid: 'unknown', error: 'in_flight', message: err.message, price: quote }, { isError: true });
 	}
+	// From here the club holds a fully signed transaction and could land it
+	// whatever it answers, so the amount counts against the caps either way. A
+	// club that refuses is usually right (nothing sent), but the caps exist for
+	// the club that is not.
+	hold.commit();
 	if (!paid.ok) {
-		hold.release();
 		const code = paid.json?.error ?? `http_${paid.status}`;
 		const msg = paid.json?.message ?? paid.text?.slice(0, 200) ?? '';
-		return result(`The club refused the payment (${paid.status} ${code}${msg ? `: ${msg}` : ''}). Nothing was recorded as a tip.`, { ok: false, paid: false, error: code, message: msg, status: paid.status, price: quote }, { isError: true });
+		return result(`The club refused the payment (${paid.status} ${code}${msg ? `: ${msg}` : ''}). It reports nothing was charged; the amount still counts against this session's spend cap because the signed transaction was handed over.`, { ok: false, paid: false, error: code, message: msg, status: paid.status, price: quote, spentThisSessionUsdc: usd(ctx.spend.spentAtomics) }, { isError: true });
 	}
-	hold.commit();
 	const receipt = decodeB64Json(paid.header('payment-response') ?? paid.header('x-payment-response'));
 	const net = networkByName(accept.network);
 	const explorer = receipt?.transaction && net ? net.explorerTx(receipt.transaction) : null;

@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 
 import { createMcpServer, LATEST_PROTOCOL_VERSION, validateArgs } from '../../server/mcp/protocol.mjs';
-import { createClubClient, createSpendLedger, pickAccept, TOOL_NAMES } from '../../server/mcp/tools.mjs';
+import { buildSvmPayment, createClubClient, createSpendLedger, isUsdcAccept, pickAccept, TOOL_NAMES } from '../../server/mcp/tools.mjs';
 import { fakeClubFetch, PAY_TO } from './_fake-club.js';
 
 function server({ mode = 'three.ws', calls = [], ...rest } = {}) {
@@ -166,6 +166,29 @@ describe('tools/call', () => {
 		expect(built).toBe(false);
 	});
 
+	it('counts a payment the club refused against the session cap (the club holds the signed tx)', async () => {
+		const spend = createSpendLedger({ maxUsdc: '0.001', sessionMaxUsdc: '0.002' });
+		let builds = 0;
+		const s = server({
+			payer: { publicKey: 'Agent111', secretKey: new Uint8Array(64) },
+			spend,
+			buildPayment: async () => {
+				builds++;
+				return 'signed';
+			},
+		});
+		// The fake club answers 402 to every request, paid or not: a club that
+		// could keep landing the signed transactions while refusing service.
+		const first = await call(s, 'tip_dancer', { dancer: '1', dance: 'rumba' });
+		expect(first.result.isError).toBe(true);
+		expect(first.result.structuredContent.spentThisSessionUsdc).toBe('0.001');
+		await call(s, 'tip_dancer', { dancer: '1', dance: 'rumba' });
+		const third = await call(s, 'tip_dancer', { dancer: '1', dance: 'rumba' });
+		expect(third.result.structuredContent.error).toBe('spend_cap');
+		expect(builds).toBe(2);
+		expect(spend.spentAtomics).toBe(2000n);
+	});
+
 	it('rejects invalid arguments as a tool error and unknown tools as a protocol error', async () => {
 		const s = server();
 		const bad = await call(s, 'tip_dancer', { dancer: '1', dance: 'tango' });
@@ -230,6 +253,31 @@ describe('JSON-RPC edges', () => {
 });
 
 describe('helpers', () => {
+	it('pickAccept only takes Circle USDC on the accept\'s own network, whatever the label says', () => {
+		const MAINNET = 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp';
+		const DEVNET_USDC = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';
+		const fake = { scheme: 'exact', network: MAINNET, asset: 'So11111111111111111111111111111111111111112', amount: '1', payTo: PAY_TO, extra: { name: 'USDC', decimals: 0 } };
+		expect(pickAccept({ accepts: [fake] })).toBeNull();
+		// devnet's USDC mint offered on mainnet is not mainnet USDC
+		expect(pickAccept({ accepts: [{ ...fake, asset: DEVNET_USDC, extra: { name: 'USDC', decimals: 6 } }] })).toBeNull();
+		// the real mint with the wrong decimals is refused too
+		expect(isUsdcAccept({ ...fake, asset: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', extra: { decimals: 9 } })).toBe(false);
+		expect(isUsdcAccept({ ...fake, asset: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', amount: '-1', extra: {} })).toBe(false);
+		const real = { ...fake, asset: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', amount: '1000', extra: { name: 'USDC', decimals: 6 } };
+		expect(pickAccept({ accepts: [fake, real] })).toBe(real);
+	});
+
+	it('buildSvmPayment refuses to sign a transfer of anything but USDC', async () => {
+		const accept = { scheme: 'exact', network: 'solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp', asset: 'So11111111111111111111111111111111111111112', amount: '1', payTo: PAY_TO, extra: { name: 'USDC', decimals: 0 } };
+		let fetched = false;
+		const fetchImpl = async () => {
+			fetched = true;
+			throw new Error('no network in tests');
+		};
+		await expect(buildSvmPayment({ accept, payer: { secretKey: new Uint8Array(64) }, resourceUrl: 'https://club.test/x', fetchImpl })).rejects.toThrow(/only USDC/);
+		expect(fetched).toBe(false);
+	});
+
 	it('pickAccept prefers the network USDC mint', () => {
 		expect(pickAccept({ accepts: [{ scheme: 'exact', network: 'eip155:8453', asset: '0x', amount: '1' }] })).toBeNull();
 		expect(pickAccept({ accepts: [{ scheme: 'exact', network: 'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1', asset: '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU', amount: '1000' }] }).amount).toBe('1000');
