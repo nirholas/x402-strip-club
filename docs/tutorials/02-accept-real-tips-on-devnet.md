@@ -63,7 +63,9 @@ the devnet USDC mint and your `payTo`.
 
 ## Step 6: tip in the browser
 
-Open <http://localhost:8787/?express> and tip a dancer.
+Open <http://localhost:8787/?express> and tip a dancer. `?express` skips the alley;
+on an x402 club with a paid cover, the door card still asks for the cover first
+(set `CLUB_COVER_PRICE=0` to make entry free while you test).
 
 1. The checkout opens and shows the price, the network and the recipient.
 2. The first time, it asks you to confirm that this is a real payment.

@@ -26,7 +26,9 @@ Inside, pick a dancer, pick a routine and press **Tip**. The dancer walks out fr
 backstage and performs, and the tip shows up in the live feed and on the
 leaderboard.
 
-To skip the alley and the door, open <http://localhost:5173/?express>.
+To skip the alley and the door, open <http://localhost:5173/?express>. (On a
+club in x402 mode with a paid cover, `?express` skips only the alley: the cover
+still has to be paid.)
 Devices without WebGL 2 get a 2D version of the club automatically; add `?lite`
 to the URL to try it.
 

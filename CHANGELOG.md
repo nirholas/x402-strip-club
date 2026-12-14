@@ -95,6 +95,8 @@ All notable changes to this project are documented here. The format follows
   charged" result.
 - README: why this project, FAQ, Codespaces button; the 402 quote is described
   as x402-mode only (a demo club books for free).
+- `tests/docs/api-examples.test.js` compares the JSON examples in `docs/api.md`
+  with real responses; it found tip rows' undocumented `agent`, `asset` and `clip`.
 - `tests/docs/drift.test.js` fails when an env var, API route or MCP tool is
   undocumented, when `llms-full.txt` is stale, or when `package.json`,
   `server.json` and the plugin manifests disagree on name or version.

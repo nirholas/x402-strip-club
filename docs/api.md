@@ -149,11 +149,17 @@ What the browser needs to render prices and take payments:
 Recent tips, newest first. Query: `limit` (1 to 100, default 20), `dancer`.
 
 ```json
-{ "tips": [{ "ticket_id": "…", "dancer": "2", "dance": "rumba", "label": "Rumba", "payer": "…",
-            "amount_atomics": "1000", "network": "solana:…", "transaction": "…",
+{ "tips": [{ "ticket_id": "…", "dancer": "2", "dance": "rumba", "label": "Rumba", "clip": "rumba",
+            "payer": "…", "agent": false, "amount_atomics": "1000", "asset": "<USDC mint>",
+            "network": "solana:…", "transaction": "…",
             "started_at": "…", "ends_at": "…", "created_at": "…", "demo": false,
             "durationSec": 14, "track": "rumba" }] }
 ```
+
+`clip` is the animation clip the dancer plays and `asset` the token mint that was
+paid. `agent` (and the leaderboard's `agent_tip_count`) keep the original club's
+response shape; this server does not tell agents from humans, so they are always
+`false` and `0`.
 
 ### `GET /api/club/tips/stream`
 

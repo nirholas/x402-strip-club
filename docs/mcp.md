@@ -25,7 +25,7 @@ extra dependencies.
 | `club_info` | yes | Mode (demo or x402), network, prices, payTo, dancers, watch URL. Falls back to probing the 402 on hosts without `/api/club/config` (three.ws) |
 | `list_dancers` | yes | Dancer ids and names |
 | `list_dances` | yes | Routine keys, labels, lengths, kind (free-floor, pole, routine) |
-| `recent_tips` | yes | Latest tips: dancer, routine, payer, amount, transaction, agent or human |
+| `recent_tips` | yes | Latest tips: dancer, routine, payer, amount, transaction |
 | `leaderboard` | yes | Totals per dancer for `hour`, `day`, `week` or `all` |
 | `get_payment_requirements` | yes | The x402 `PaymentRequired` for a tip or the cover, without paying. In demo mode it reports "free" and sends nothing, so it never books a dance by accident |
 | `tip_dancer` | no | `dancer`, `dance`, optional `max_usdc`. Demo: books for free. x402: pays if a wallet is configured, else returns the requirements |

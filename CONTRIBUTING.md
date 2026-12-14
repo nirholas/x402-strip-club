@@ -17,6 +17,9 @@ decoders into `public/three/`.
 
 - `npm run check` and `npm test` pass.
 - `npm run build` and `npm run build:static` succeed.
+- `npm run build:static && npm run test:e2e` passes (Playwright; `npx playwright install
+  chromium-headless-shell` once, and `E2E_SLOW=5` multiplies every wait on a slow or
+  busy machine).
 - You tried the change in a browser. For payment changes, also try x402 mode on
   devnet ([tutorial 2](docs/tutorials/02-accept-real-tips-on-devnet.md)).
 - New behaviour has a test. Payment verification changes need a test with a real

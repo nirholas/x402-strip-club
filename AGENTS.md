@@ -53,7 +53,7 @@ npm run build:static     # dist-static/   (static demo, API in the page)
 npm start                # server on :8787
 npm test                 # vitest (unit + server + client + discovery)
 npx vitest run tests/discovery    # one suite
-npm run test:e2e         # Playwright (needs browsers)
+npm run test:e2e         # Playwright (needs browsers); E2E_SLOW=5 on a loaded machine
 npm run check            # syntax, shared/ isomorphism, Markdown links, CHANGELOG entry
 npm run build:site       # _site/ (landing page + docs + demo + discovery files)
 npm run build:llms       # regenerate llms-full.txt after editing docs

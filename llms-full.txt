@@ -535,7 +535,9 @@ Inside, pick a dancer, pick a routine and press **Tip**. The dancer walks out fr
 backstage and performs, and the tip shows up in the live feed and on the
 leaderboard.
 
-To skip the alley and the door, open <http://localhost:5173/?express>.
+To skip the alley and the door, open <http://localhost:5173/?express>. (On a
+club in x402 mode with a paid cover, `?express` skips only the alley: the cover
+still has to be paid.)
 Devices without WebGL 2 get a 2D version of the club automatically; add `?lite`
 to the URL to try it.
 
@@ -968,11 +970,17 @@ What the browser needs to render prices and take payments:
 Recent tips, newest first. Query: `limit` (1 to 100, default 20), `dancer`.
 
 ```json
-{ "tips": [{ "ticket_id": "…", "dancer": "2", "dance": "rumba", "label": "Rumba", "payer": "…",
-            "amount_atomics": "1000", "network": "solana:…", "transaction": "…",
+{ "tips": [{ "ticket_id": "…", "dancer": "2", "dance": "rumba", "label": "Rumba", "clip": "rumba",
+            "payer": "…", "agent": false, "amount_atomics": "1000", "asset": "<USDC mint>",
+            "network": "solana:…", "transaction": "…",
             "started_at": "…", "ends_at": "…", "created_at": "…", "demo": false,
             "durationSec": 14, "track": "rumba" }] }
 ```
+
+`clip` is the animation clip the dancer plays and `asset` the token mint that was
+paid. `agent` (and the leaderboard's `agent_tip_count`) keep the original club's
+response shape; this server does not tell agents from humans, so they are always
+`false` and `0`.
 
 ### `GET /api/club/tips/stream`
 
@@ -1066,7 +1074,7 @@ extra dependencies.
 | `club_info` | yes | Mode (demo or x402), network, prices, payTo, dancers, watch URL. Falls back to probing the 402 on hosts without `/api/club/config` (three.ws) |
 | `list_dancers` | yes | Dancer ids and names |
 | `list_dances` | yes | Routine keys, labels, lengths, kind (free-floor, pole, routine) |
-| `recent_tips` | yes | Latest tips: dancer, routine, payer, amount, transaction, agent or human |
+| `recent_tips` | yes | Latest tips: dancer, routine, payer, amount, transaction |
 | `leaderboard` | yes | Totals per dancer for `hour`, `day`, `week` or `all` |
 | `get_payment_requirements` | yes | The x402 `PaymentRequired` for a tip or the cover, without paying. In demo mode it reports "free" and sends nothing, so it never books a dance by accident |
 | `tip_dancer` | no | `dancer`, `dance`, optional `max_usdc`. Demo: books for free. x402: pays if a wallet is configured, else returns the requirements |
@@ -2061,7 +2069,9 @@ the devnet USDC mint and your `payTo`.
 
 ## Step 6: tip in the browser
 
-Open <http://localhost:8787/?express> and tip a dancer.
+Open <http://localhost:8787/?express> and tip a dancer. `?express` skips the alley;
+on an x402 club with a paid cover, the door card still asks for the cover first
+(set `CLUB_COVER_PRICE=0` to make entry free while you test).
 
 1. The checkout opens and shows the price, the network and the recipient.
 2. The first time, it asks you to confirm that this is a real payment.
