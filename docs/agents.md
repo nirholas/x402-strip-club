@@ -73,8 +73,11 @@ it (`extra.selfPay: true`), the agent pays the network fee (about 0.000005 SOL).
   example script has `--max-usdc`.
 - **Remote endpoints hold no keys.** `https://<club>/mcp` cannot pay; it returns
   the requirements for the caller to pay.
-- **Payments are final.** There are no on-chain refunds. After an ambiguous
-  failure, read `recent_tips` before retrying.
+- **Payments are final.** There are no on-chain refunds. Never sign a second
+  payment because the first looks stuck: when a refusal carries
+  `retrySamePayment: true`, resend the same `PAYMENT-SIGNATURE` once; on
+  `payment_in_progress` (429), wait `Retry-After` and resend. After any other
+  ambiguous failure, read `recent_tips` before paying again.
 - **Test on devnet** first: [tutorial 2](tutorials/02-accept-real-tips-on-devnet.md),
   then [tutorial 3](tutorials/03-tip-from-an-ai-agent.md).
 

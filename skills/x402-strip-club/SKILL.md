@@ -25,7 +25,12 @@ If the `x402-strip-club` MCP server is connected, use its tools instead of raw H
 
 - **Always quote before paying.** Tell the user the amount, token (USDC), network (mainnet or devnet) and recipient from `get_payment_requirements`, and get an explicit yes for real-money payments. Demo mode needs no approval.
 - Never raise a spend cap or pass `max_usdc` above what the user approved. Defaults: 0.01 USDC per call, 0.05 per session.
-- Payments are final; there are no refunds on-chain. If a paid call fails "in flight", check `recent_tips` before retrying so you do not pay twice.
+- Payments are final; there are no refunds on-chain. Never sign a second payment because the first one looks stuck:
+  - If a refusal body has `retrySamePayment: true` (`settlement_timeout`, or `replayed` "already being settled"), resend the **same** `PAYMENT-SIGNATURE` once to learn the outcome.
+  - `payment_in_progress` (HTTP 429): the same wallet already has a payment settling; wait `Retry-After` seconds and resend.
+  - Otherwise check `recent_tips` before paying again.
+- A payment handed to the club counts against the MCP server's caps even if the club then refuses it.
+- Only Circle USDC is paid (the exact mainnet or devnet mint, 6 decimals). Refuse any other token, whatever it is called.
 - Use a dedicated agent wallet with a small balance, never the user's main wallet.
 - If `tip_dancer` returns `status: "payment_required"`, nothing was paid: the server has no wallet (remote MCP endpoints never do). Explain the price and options instead of retrying.
 
@@ -49,6 +54,6 @@ node examples/tip-agent.mjs --url $BASE --keypair ./agent.json --dancer 1 --danc
 ## Reference
 
 - Routines: `hiphop`, `rumba`, `silly`, `thriller`, `capoeira`, `offabean`, `twerk` (pole), `spin`, `climb`, `combo` (multi-step).
-- Error codes on a refused payment: `wrong_network`, `wrong_asset`, `wrong_recipient`, `wrong_amount`, `disallowed_instruction`, `bad_signature`, `fee_payer_misuse`, `replayed`, `insufficient_funds`, `simulation_failed`, `settlement_timeout`.
+- Error codes on a refused payment: `wrong_network`, `wrong_asset`, `wrong_recipient`, `wrong_amount`, `disallowed_instruction`, `bad_signature`, `fee_payer_misuse`, `replayed`, `insufficient_funds`, `simulation_failed`, `settlement_timeout`, `payment_in_progress` (429), `compute_budget_exceeded`.
 - Discovery on any club: `/.well-known/x402`, `/openapi.json`, `/llms.txt`, `/.well-known/mcp/server-card.json`.
 - Docs: https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md

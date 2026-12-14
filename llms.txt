@@ -13,6 +13,7 @@ This club's API base URL: http://localhost:8787 (on a live club this file is ser
 3. Sign a Solana v0 transaction containing only ComputeBudget instructions and exactly one USDC `TransferChecked` of `amount` atomics to the associated token account of `payTo` (fee payer = `extra.feePayer` if present, else yourself).
 4. Repeat the GET with header `PAYMENT-SIGNATURE: base64(JSON { x402Version: 2, scheme: "exact", network, resource: { url }, accepted: <the accept>, payload: { transaction: <base64 tx> } })`. Legacy `X-PAYMENT` is accepted too.
 5. `200` returns the ticket; header `PAYMENT-RESPONSE` = base64 JSON `{ success, transaction, network, payer }`. Failures return `402` with an `error` code (wrong_amount, replayed, insufficient_funds, simulation_failed, ...).
+6. Never sign a second payment because the first looks stuck. If a failure body has `retrySamePayment: true` (settlement_timeout, or replayed "already being settled"), resend the same `PAYMENT-SIGNATURE` once. On `payment_in_progress` (HTTP 429), wait `Retry-After` seconds and resend.
 
 Dancers: `1` Nyx, `2` Ari, `3` Sable (clubs can rename them; see /api/club/config). Routines: hiphop, rumba, silly, thriller, capoeira, offabean, twerk (pole), spin, climb, combo (multi-step). Mainnet USDC: `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` on `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`. Devnet USDC: `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` on `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`.
 

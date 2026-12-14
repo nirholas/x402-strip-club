@@ -13,6 +13,7 @@ This club's API base URL: http://localhost:8787 (on a live club this file is ser
 3. Sign a Solana v0 transaction containing only ComputeBudget instructions and exactly one USDC `TransferChecked` of `amount` atomics to the associated token account of `payTo` (fee payer = `extra.feePayer` if present, else yourself).
 4. Repeat the GET with header `PAYMENT-SIGNATURE: base64(JSON { x402Version: 2, scheme: "exact", network, resource: { url }, accepted: <the accept>, payload: { transaction: <base64 tx> } })`. Legacy `X-PAYMENT` is accepted too.
 5. `200` returns the ticket; header `PAYMENT-RESPONSE` = base64 JSON `{ success, transaction, network, payer }`. Failures return `402` with an `error` code (wrong_amount, replayed, insufficient_funds, simulation_failed, ...).
+6. Never sign a second payment because the first looks stuck. If a failure body has `retrySamePayment: true` (settlement_timeout, or replayed "already being settled"), resend the same `PAYMENT-SIGNATURE` once. On `payment_in_progress` (HTTP 429), wait `Retry-After` seconds and resend.
 
 Dancers: `1` Nyx, `2` Ari, `3` Sable (clubs can rename them; see /api/club/config). Routines: hiphop, rumba, silly, thriller, capoeira, offabean, twerk (pole), spin, climb, combo (multi-step). Mainnet USDC: `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v` on `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`. Devnet USDC: `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU` on `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`.
 
@@ -1355,8 +1356,11 @@ it (`extra.selfPay: true`), the agent pays the network fee (about 0.000005 SOL).
   example script has `--max-usdc`.
 - **Remote endpoints hold no keys.** `https://<club>/mcp` cannot pay; it returns
   the requirements for the caller to pay.
-- **Payments are final.** There are no on-chain refunds. After an ambiguous
-  failure, read `recent_tips` before retrying.
+- **Payments are final.** There are no on-chain refunds. Never sign a second
+  payment because the first looks stuck: when a refusal carries
+  `retrySamePayment: true`, resend the same `PAYMENT-SIGNATURE` once; on
+  `payment_in_progress` (429), wait `Retry-After` and resend. After any other
+  ambiguous failure, read `recent_tips` before paying again.
 - **Test on devnet** first: [tutorial 2](tutorials/02-accept-real-tips-on-devnet.md),
   then [tutorial 3](tutorials/03-tip-from-an-ai-agent.md).
 
@@ -2568,7 +2572,12 @@ If the `x402-strip-club` MCP server is connected, use its tools instead of raw H
 
 - **Always quote before paying.** Tell the user the amount, token (USDC), network (mainnet or devnet) and recipient from `get_payment_requirements`, and get an explicit yes for real-money payments. Demo mode needs no approval.
 - Never raise a spend cap or pass `max_usdc` above what the user approved. Defaults: 0.01 USDC per call, 0.05 per session.
-- Payments are final; there are no refunds on-chain. If a paid call fails "in flight", check `recent_tips` before retrying so you do not pay twice.
+- Payments are final; there are no refunds on-chain. Never sign a second payment because the first one looks stuck:
+  - If a refusal body has `retrySamePayment: true` (`settlement_timeout`, or `replayed` "already being settled"), resend the **same** `PAYMENT-SIGNATURE` once to learn the outcome.
+  - `payment_in_progress` (HTTP 429): the same wallet already has a payment settling; wait `Retry-After` seconds and resend.
+  - Otherwise check `recent_tips` before paying again.
+- A payment handed to the club counts against the MCP server's caps even if the club then refuses it.
+- Only Circle USDC is paid (the exact mainnet or devnet mint, 6 decimals). Refuse any other token, whatever it is called.
 - Use a dedicated agent wallet with a small balance, never the user's main wallet.
 - If `tip_dancer` returns `status: "payment_required"`, nothing was paid: the server has no wallet (remote MCP endpoints never do). Explain the price and options instead of retrying.
 
@@ -2592,7 +2601,7 @@ node examples/tip-agent.mjs --url $BASE --keypair ./agent.json --dancer 1 --danc
 ## Reference
 
 - Routines: `hiphop`, `rumba`, `silly`, `thriller`, `capoeira`, `offabean`, `twerk` (pole), `spin`, `climb`, `combo` (multi-step).
-- Error codes on a refused payment: `wrong_network`, `wrong_asset`, `wrong_recipient`, `wrong_amount`, `disallowed_instruction`, `bad_signature`, `fee_payer_misuse`, `replayed`, `insufficient_funds`, `simulation_failed`, `settlement_timeout`.
+- Error codes on a refused payment: `wrong_network`, `wrong_asset`, `wrong_recipient`, `wrong_amount`, `disallowed_instruction`, `bad_signature`, `fee_payer_misuse`, `replayed`, `insufficient_funds`, `simulation_failed`, `settlement_timeout`, `payment_in_progress` (429), `compute_budget_exceeded`.
 - Discovery on any club: `/.well-known/x402`, `/openapi.json`, `/llms.txt`, `/.well-known/mcp/server-card.json`.
 - Docs: https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md
 
