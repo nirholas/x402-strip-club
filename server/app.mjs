@@ -347,10 +347,14 @@ export function createApp({
 		return pass;
 	}
 
+	const bearerMatches = (req, token) => {
+		const m = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization ?? ''));
+		return Boolean(m) && timingSafeEqual(sha(m[1].trim()), sha(token));
+	};
+
 	function requireAdmin(req) {
 		if (!config.adminToken) throw new HttpError(404, 'not_found', 'No such route.');
-		const m = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization ?? ''));
-		if (!m || !timingSafeEqual(sha(m[1].trim()), sha(config.adminToken))) {
+		if (!bearerMatches(req, config.adminToken)) {
 			throw new HttpError(401, 'unauthorized', 'Admin routes need `Authorization: Bearer <CLUB_ADMIN_TOKEN>`.', { 'WWW-Authenticate': 'Bearer' });
 		}
 	}
@@ -682,6 +686,9 @@ export function createApp({
 
 			if (path === '/metrics' && (method === 'GET' || method === 'HEAD')) {
 				label = '/metrics';
+				if (config.metricsToken && !bearerMatches(req, config.metricsToken)) {
+					throw new HttpError(401, 'unauthorized', '/metrics needs `Authorization: Bearer <CLUB_METRICS_TOKEN>`.', { 'WWW-Authenticate': 'Bearer' });
+				}
 				const body = metrics.render();
 				res.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(body) });
 				return res.end(method === 'HEAD' ? undefined : body);

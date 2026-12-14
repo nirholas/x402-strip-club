@@ -205,6 +205,8 @@ function buildConfig(env, problems) {
 
 	const adminToken = str(env.CLUB_ADMIN_TOKEN) || null;
 	if (adminToken && adminToken.length < 16) problems.push('CLUB_ADMIN_TOKEN must be at least 16 characters (it guards the ban list)');
+	const metricsToken = str(env.CLUB_METRICS_TOKEN) || null;
+	if (metricsToken && metricsToken.length < 16) problems.push('CLUB_METRICS_TOKEN must be at least 16 characters');
 
 	return {
 		port,
@@ -228,6 +230,7 @@ function buildConfig(env, problems) {
 		publicUrl,
 		trustProxy: trustRaw === '1' || trustRaw.toLowerCase() === 'true',
 		adminToken,
+		metricsToken,
 		logLevel,
 		version: readVersion(),
 		staticDir: resolve(ROOT, 'dist'),

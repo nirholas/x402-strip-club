@@ -348,6 +348,22 @@ describe('request boundaries', () => {
 	});
 });
 
+describe('metrics token', () => {
+	let t;
+	beforeAll(async () => {
+		t = await startApp({ env: { CLUB_METRICS_TOKEN: 'metrics-token-0123456789' } });
+	});
+	afterAll(() => t.close());
+
+	it('guards /metrics when CLUB_METRICS_TOKEN is set', async () => {
+		expect((await call(t.base, '/metrics')).status).toBe(401);
+		expect((await call(t.base, '/metrics', { headers: { authorization: 'Bearer wrong' } })).status).toBe(401);
+		const ok = await call(t.base, '/metrics', { headers: { authorization: 'Bearer metrics-token-0123456789' } });
+		expect(ok.status).toBe(200);
+		expect(ok.text).toMatch(/payments_settled_total/);
+	});
+});
+
 describe('rpc proxy batch cost', () => {
 	let t;
 	beforeAll(async () => {
