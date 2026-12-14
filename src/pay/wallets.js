@@ -41,7 +41,15 @@ function standardAdapter(wallet) {
 		async signTransaction(bytes, chain) {
 			const feature = wallet.features[SIGN_TX];
 			const input = { account, transaction: bytes };
-			if (chain && account?.chains?.includes?.(chain)) input.chain = chain;
+			if (chain && Array.isArray(account?.chains) && account.chains.length) {
+				// Signing without the chain lets the wallet assume its default
+				// cluster; a devnet club would get a mainnet signature that fails.
+				if (!account.chains.includes(chain)) {
+					const where = chain === 'solana:devnet' ? 'Solana devnet' : 'Solana mainnet';
+					throw Object.assign(new Error(`${wallet.name} is not on ${where}. Switch its network to ${where}, then try again.`), { code: 'wrong_network', custom: true });
+				}
+				input.chain = chain;
+			}
 			const [out] = await feature.signTransaction(input);
 			if (!out?.signedTransaction) throw new Error(`${wallet.name} returned no signed transaction`);
 			return new Uint8Array(out.signedTransaction);

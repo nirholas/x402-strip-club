@@ -259,11 +259,13 @@ export function openCheckout({ doc = document, merchant, action, price, network,
 			setStatus(text, 'ok');
 			focusFirstAction();
 		},
-		error({ message, onRetry }) {
+		error({ message, onRetry, retryLabel = 'Try again', onAlt = null, altLabel = '' }) {
 			body.innerHTML = `<div class="row">
-				${onRetry ? '<button type="button" class="btn primary" data-retry>Try again</button>' : ''}
+				${onRetry ? `<button type="button" class="btn primary" data-retry>${esc(retryLabel)}</button>` : ''}
+				${onAlt ? `<button type="button" class="btn" data-alt>${esc(altLabel)}</button>` : ''}
 				<button type="button" class="btn" data-cancel>Close</button></div>`;
 			body.querySelector('[data-retry]')?.addEventListener('click', onRetry);
+			body.querySelector('[data-alt]')?.addEventListener('click', onAlt);
 			body.querySelector('[data-cancel]').addEventListener('click', () => onClose?.());
 			setStatus(message, 'error');
 			focusFirstAction();

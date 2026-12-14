@@ -45,9 +45,25 @@ function resolveEndpoint(endpoint) {
 	return new URL(e, baseUrl()).href;
 }
 
+/** Pending, not failed: the signed payment went out and may still settle. */
+export function isPendingAfterSend(err) {
+	if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || err instanceof TypeError) return true;
+	const msg = String(err?.serverMessage || err?.message || '');
+	if (err?.code === 'settlement_timeout') return /may still land|same payment/i.test(msg);
+	if (err?.code === 'replayed') return /being settled/i.test(msg);
+	if (err?.code === 'rpc_unavailable') return true;
+	return false;
+}
+
+export const PENDING_MESSAGE = 'Your payment was sent but has not confirmed yet. It may still land. Use Check again to look it up: it re-sends the same payment, so you are never charged twice.';
+
 function readRemembered() {
 	try { return sessionStorage.getItem(WALLET_KEY); } catch { return null; }
 }
+function forget() {
+	try { sessionStorage.removeItem(WALLET_KEY); } catch {}
+}
+
 function remember(id) {
 	try { sessionStorage.setItem(WALLET_KEY, id); } catch {}
 }
@@ -116,15 +132,21 @@ export function createCheckout({
 		return data;
 	}
 
+	// One checkout at a time: a second pay() while a dialog is open (a double tap
+	// on a Tip button) must not replace the first dialog and strand its promise.
+	let activeFlow = false;
+
 	function walletFlow({ url, init, accept, merchant, action, autoConnect, autoClose, cfg }) {
 		return new Promise((resolve, reject) => {
 			let attempt = 0;
 			let closed = false;
 			let success = null;
+			activeFlow = true;
 
 			const finish = () => {
 				if (closed) return;
 				closed = true;
+				activeFlow = false;
 				ui.close();
 				if (success) resolve(success);
 				else reject(payError('cancelled', 'Payment cancelled'));
@@ -141,6 +163,68 @@ export function createCheckout({
 					: 'The club covers the Solana network fee. You only need USDC.',
 				onClose: finish,
 			});
+
+			// Send the paid request. Once a signed payment has gone out, a timeout or a
+			// dropped connection is NOT proof that nothing was paid: the transaction
+			// may still land. Those cases offer "Check again", which re-sends the SAME
+			// payment (the server looks it up, never charges twice); only a final
+			// answer from the server offers a fresh payment.
+			const sendPaid = async (xPayment, run) => {
+				const stale = () => closed || run !== attempt;
+				try {
+					const res = await fetchImpl(url, {
+						...init,
+						headers: { ...init.headers, 'PAYMENT-SIGNATURE': xPayment },
+						signal: AbortSignal.timeout?.(PAID_REQUEST_TIMEOUT_MS),
+					});
+					const data = await readBody(res);
+					if (stale()) return;
+					if (res.status === 402) {
+						const err = serverError(data, 402);
+						if (err.code === 'payment_required') err.code = 'settlement_failed';
+						throw err;
+					}
+					if (!res.ok) throw serverError(data, res.status);
+					const receipt = decodeHeader(res.headers.get('payment-response'))
+						|| decodeHeader(res.headers.get('x-payment-response'));
+					// No receipt means the server took no payment (a banned wallet at the
+					// door, a free route): never tell the visitor they paid.
+					const payment = receipt || { success: true, charged: false, transaction: null };
+					success = { ok: true, result: data, payment };
+					ui.setClosable(true);
+					const explorerUrl = payment.transaction ? explorerTxUrl(payment.transaction, accept.network) : null;
+					const paidText = payment.transaction ? `Paid ${acceptPrice(accept)}.` : 'Done. Nothing was charged.';
+					if (autoClose) {
+						finish();
+						showToast(paidText, { doc, ms: 6000, link: explorerUrl ? { href: explorerUrl, text: 'View on Solscan' } : null });
+					} else {
+						ui.success({ text: payment.transaction ? `${paidText} Settled on ${networkLabel(accept.network)}.` : paidText, explorerUrl });
+					}
+				} catch (err) {
+					if (stale()) return;
+					ui.setClosable(true);
+					if (isPendingAfterSend(err)) {
+						ui.error({
+							message: PENDING_MESSAGE,
+							retryLabel: 'Check again',
+							onRetry: () => {
+								const next = ++attempt;
+								ui.setClosable(false);
+								ui.progress('settle', 'Checking whether the payment landed…');
+								sendPaid(xPayment, next);
+							},
+						});
+						return;
+					}
+					const { code, message } = classifyError(err);
+					ui.error({ message, onRetry: code === 'unsupported' ? null : () => start(), ...switchWallet() });
+				}
+			};
+
+			// "Use another wallet" on error views when there is a choice to make.
+			const switchWallet = () => (detect(win).length > 1
+				? { altLabel: 'Use another wallet', onAlt: () => { forget(); start({ choose: true }); } }
+				: {});
 
 			const execute = async (wallet, run) => {
 				const stale = () => closed || run !== attempt;
@@ -168,48 +252,26 @@ export function createCheckout({
 						signed_tx_base64: bytesToBase64(signed),
 						resource_url: url,
 					});
-					const res = await fetchImpl(url, {
-						...init,
-						headers: { ...init.headers, 'PAYMENT-SIGNATURE': enc.x_payment },
-						signal: AbortSignal.timeout?.(PAID_REQUEST_TIMEOUT_MS),
-					});
-					const data = await readBody(res);
-					if (res.status === 402) {
-						const err = serverError(data, 402);
-						if (err.code === 'payment_required') err.code = 'settlement_failed';
-						throw err;
-					}
-					if (!res.ok) throw serverError(data, res.status);
-					const payment = decodeHeader(res.headers.get('payment-response'))
-						|| decodeHeader(res.headers.get('x-payment-response'))
-						|| { success: true };
-					success = { ok: true, result: data, payment };
-					ui.setClosable(true);
-					const explorerUrl = payment.transaction ? explorerTxUrl(payment.transaction, accept.network) : null;
-					if (autoClose) {
-						finish();
-						showToast(`Paid ${acceptPrice(accept)}.`, { doc, ms: 6000, link: explorerUrl ? { href: explorerUrl, text: 'View on Solscan' } : null });
-					} else {
-						ui.success({ text: `Paid ${acceptPrice(accept)}. Settled on ${networkLabel(accept.network)}.`, explorerUrl });
-					}
+					if (stale()) return;
+					await sendPaid(enc.x_payment, run);
 				} catch (err) {
 					if (stale()) return;
 					ui.setClosable(true);
 					const { code, message } = classifyError(err);
-					ui.error({ message, onRetry: code === 'unsupported' ? null : start });
+					ui.error({ message, onRetry: code === 'unsupported' ? null : () => start(), ...switchWallet() });
 				}
 			};
 
-			function start() {
+			function start({ choose = false } = {}) {
 				const run = ++attempt;
 				const wallets = detect(win);
 				if (!wallets.length) {
-					ui.showNoWallet(WALLET_INSTALL_LINKS, start);
+					ui.showNoWallet(WALLET_INSTALL_LINKS, () => start());
 					return;
 				}
-				const remembered = readRemembered();
+				const remembered = choose ? null : readRemembered();
 				const pick = wallets.find((w) => w.id === remembered)
-					|| (autoConnect && wallets.length === 1 ? wallets[0] : null);
+					|| (!choose && autoConnect && wallets.length === 1 ? wallets[0] : null);
 				if (pick) {
 					execute(pick, run);
 					return;
@@ -232,6 +294,22 @@ export function createCheckout({
 		if (body != null && method !== 'GET' && method !== 'HEAD') init.body = body;
 		const label = action || 'Payment';
 
+		if (activeFlow) throw payError('busy', 'A payment is already open. Finish or close it first.');
+		activeFlow = true;
+		let handedOff = false;
+		try {
+			const out = await firstRequest({ url, init, label, cfg, merchant, autoConnect, autoClose });
+			if (out.flow) {
+				handedOff = true;
+				return await out.flow;
+			}
+			return out.result;
+		} finally {
+			if (!handedOff) activeFlow = false;
+		}
+	}
+
+	async function firstRequest({ url, init, label, cfg, merchant, autoConnect, autoClose }) {
 		let res;
 		try {
 			res = await fetchImpl(url, init);
@@ -246,12 +324,12 @@ export function createCheckout({
 			if (data?.demo) {
 				showToast(`Demo mode: ${label}. No real money moved.`, { doc });
 			}
-			return { ok: true, result: data, payment };
+			return { result: { ok: true, result: data, payment } };
 		}
 
 		const accept = pickAccept(readPaymentRequired(res, data), cfg.caip2);
-		if (!accept) throw payError('unsupported', 'This route asks for a payment this checkout cannot make (no Solana exact USDC option).');
-		return walletFlow({ url, init, accept, merchant: merchant || cfg.name, action: label, autoConnect, autoClose, cfg });
+		if (!accept) throw payError('unsupported', 'This route asks for a payment this checkout cannot make (no Solana exact USDC option on this club\'s network).');
+		return { flow: walletFlow({ url, init, accept, merchant: merchant || cfg.name, action: label, autoConnect, autoClose, cfg }) };
 	}
 
 	return { pay };

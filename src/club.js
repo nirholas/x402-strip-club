@@ -1835,7 +1835,13 @@ function onTipButtonsUnavailable() {
 }
 
 // ── Tip flow (x402 drop-in) ──────────────────────────────────────────────
+// One tip at a time: the audio unlock and the first 402 round trip happen
+// before the checkout covers the screen, and a second tap in that window must
+// not start a second payment.
+let tipInFlight = false;
+
 async function tipDancer({ dancer, dance, button }) {
+	if (tipInFlight) return;
 	if (!window.X402?.pay) {
 		setStatus('Payment widget still loading — try again in a second.', { kind: 'error' });
 		return;
@@ -1866,6 +1872,7 @@ async function tipDancer({ dancer, dance, button }) {
 	// unlock AudioContext. Do this BEFORE opening the wallet modal so the
 	// gesture isn't lost by the time we settle. Failures here are
 	// non-fatal — the rest of the tip flow still works without audio.
+	tipInFlight = true;
 	try {
 		await audio.ensureContext();
 		audio.startMusic().catch((err) => log.warn('[club] startMusic', err));
@@ -1876,6 +1883,7 @@ async function tipDancer({ dancer, dance, button }) {
 	const url = `${TIP_ENDPOINT}?dancer=${encodeURIComponent(dancer)}&dance=${encodeURIComponent(dance)}`;
 
 	button?.classList.add('is-pending');
+	button?.setAttribute('aria-busy', 'true');
 	const originalLabel = button?.textContent;
 	if (button) button.textContent = 'Open wallet…';
 
@@ -1893,7 +1901,7 @@ async function tipDancer({ dancer, dance, button }) {
 		});
 		const ticket = out?.result;
 		if (!ticket?.ok) {
-			throw new Error(ticket?.error || 'tip did not settle');
+			throw new Error(ticket?.message || ticket?.error || 'The tip did not settle.');
 		}
 		// A short triple buzz on phones the moment USDC settles — the tip lands
 		// in your hand the way it lands on stage.
@@ -1935,10 +1943,12 @@ async function tipDancer({ dancer, dance, button }) {
 		if (typeof fetchLeaderboard === 'function') fetchLeaderboard();
 	} catch (err) {
 		if (err?.code !== 'cancelled') {
-			setStatus(err?.message || 'tip failed', { kind: 'error' });
+			setStatus(err?.message || 'The tip failed.', { kind: 'error' });
 		}
 	} finally {
+		tipInFlight = false;
 		button?.classList.remove('is-pending');
+		button?.removeAttribute('aria-busy');
 		// A settled tip leaves the button showing her routine for you; only a
 		// failed or cancelled one goes back to its Tip label.
 		const dancingForYou = station.performing && station.activeTicket?.local;

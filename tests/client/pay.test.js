@@ -6,7 +6,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
 	classifyError, decodeHeader, encodeHeader, pickAccept, acceptPrice, isSelfPay, walletChain,
 } from '../../src/pay/core.js';
-import { createCheckout } from '../../src/pay/index.js';
+import { createCheckout, isPendingAfterSend } from '../../src/pay/index.js';
 import { normalizeConfig } from '../../src/config.js';
 
 const BASE = 'http://club.test/';
@@ -40,6 +40,9 @@ describe('accept selection', () => {
 		expect(pickAccept(pr, MAINNET).network).toBe(MAINNET);
 		expect(pickAccept(pr, DEVNET).network).toBe(DEVNET);
 		expect(pickAccept({ accepts: [{ scheme: 'exact', network: 'eip155:8453' }] }, MAINNET)).toBeNull();
+		// No cross-network fallback: a devnet-only 402 is unusable for a mainnet club.
+		expect(pickAccept({ accepts: [accept(DEVNET)] }, MAINNET)).toBeNull();
+		expect(pickAccept({ accepts: [accept(DEVNET)] }, '').network).toBe(DEVNET);
 		expect(acceptPrice(accept())).toBe('0.001 USDC');
 		expect(walletChain(DEVNET)).toBe('solana:devnet');
 		expect(isSelfPay(accept())).toBe(true);
@@ -67,6 +70,7 @@ describe('classifyError', () => {
 /** A fake club: demo or x402 tip route plus the checkout helpers. */
 function fakeClub({ mode = 'x402', settle = 'ok', balance = '5000000' } = {}) {
 	const calls = [];
+	let paidAttempts = 0;
 	const fetchImpl = async (url, init = {}) => {
 		const u = new URL(url);
 		const headers = new Headers(init.headers);
@@ -80,6 +84,13 @@ function fakeClub({ mode = 'x402', settle = 'ok', balance = '5000000' } = {}) {
 				return Response.json(pr, { status: 402, headers: { 'PAYMENT-REQUIRED': encodeHeader(pr) } });
 			}
 			expect(decodeHeader(sig)).toMatchObject({ x402Version: 2, scheme: 'exact', payload: { transaction: 'c2lnbmVk' } });
+			paidAttempts += 1;
+			// Pending-then-lands: the first paid request does not come back with a
+			// result, a later one with the SAME payment does.
+			if (settle === 'drop-once' && paidAttempts === 1) throw new DOMException('The operation timed out.', 'TimeoutError');
+			if (settle === 'pending-once' && paidAttempts === 1) return Response.json({ ok: false, x402Version: 2, error: 'settlement_timeout', message: 'The transaction did not confirm in time. It may still land; retry the same request with the same payment to check.', accepts: [accept()] }, { status: 402 });
+			if (settle === 'settling-once' && paidAttempts === 1) return Response.json({ ok: false, x402Version: 2, error: 'replayed', message: 'This payment is already being settled.', accepts: [accept()] }, { status: 402 });
+			if (settle === 'no-receipt') return Response.json({ ok: true, admitted: false, banned: true, transaction: null });
 			if (settle === 'expired') return Response.json({ ok: false, x402Version: 2, error: 'blockhash_expired', message: 'Blockhash expired before the payment confirmed', accepts: [accept()] }, { status: 402 });
 			const receipt = { success: true, transaction: '5igSig', network: MAINNET, payer: 'Buyer111' };
 			return Response.json({ ...ticket, payer: 'Buyer111' }, { headers: { 'PAYMENT-RESPONSE': encodeHeader(receipt) } });
@@ -133,7 +144,7 @@ function fakeUi() {
 				showNoWallet: () => log.push(['no-wallet']),
 				progress: (step) => log.push(['step', step]),
 				success: () => log.push(['success']),
-				error: ({ message }) => log.push(['error', message]),
+				error: (opts) => { log.push(['error', opts.message]); ui.lastError = opts; },
 				close: () => log.push(['closed']),
 			};
 		},
@@ -238,8 +249,78 @@ describe('X402.pay', () => {
 		expect(ui.log).toEqual([]);
 	});
 
+	it.each(['drop-once', 'pending-once', 'settling-once'])('%s: offers Check again with the SAME payment, never a second signature', async (settle) => {
+		const club = fakeClub({ settle });
+		const wallet = fakeWallet();
+		const { pay, ui } = await checkout({ club, wallets: [wallet] });
+		const done = pay({ endpoint: '/api/x402/dance-tip?dancer=1&dance=hiphop' });
+		await vi.waitFor(() => expect(ui.lastError).toBeTruthy());
+		expect(ui.lastError.retryLabel).toBe('Check again');
+		expect(ui.lastError.message).toMatch(/never charged twice/);
+		ui.lastError.onRetry();
+		const out = await done;
+		expect(out.ok).toBe(true);
+		expect(out.payment.transaction).toBe('5igSig');
+		expect(wallet.signTransaction).toHaveBeenCalledTimes(1);
+		const paid = club.calls.filter((c) => c.headers.get('payment-signature'));
+		expect(paid).toHaveLength(2);
+		expect(paid[1].headers.get('payment-signature')).toBe(paid[0].headers.get('payment-signature'));
+	});
+
+	it('never says "Paid" when the server sent no payment receipt', async () => {
+		const club = fakeClub({ settle: 'no-receipt' });
+		const { pay, ui } = await checkout({ club });
+		const out = await pay({ endpoint: '/api/x402/dance-tip?dancer=1&dance=hiphop' });
+		expect(out.payment.transaction).toBeNull();
+		expect(ui.toasts[0]).toMatch(/Nothing was charged/);
+		expect(ui.toasts.join(' ')).not.toMatch(/Paid/);
+	});
+
+	it('refuses a second payment while one dialog is open (double tap)', async () => {
+		const club = fakeClub({ settle: 'expired' });
+		const { pay, ui } = await checkout({ club });
+		const first = pay({ endpoint: '/api/x402/dance-tip?dancer=1&dance=hiphop' });
+		await expect(pay({ endpoint: '/api/x402/dance-tip?dancer=2&dance=hiphop' })).rejects.toMatchObject({ code: 'busy' });
+		await vi.waitFor(() => expect(ui.lastError).toBeTruthy());
+		ui.close();
+		await expect(first).rejects.toMatchObject({ code: 'cancelled' });
+		// Closed: the next payment may start.
+		const club2Pay = pay({ endpoint: '/api/x402/dance-tip?dancer=2&dance=hiphop' });
+		await vi.waitFor(() => expect(ui.log.filter(([k]) => k === 'open')).toHaveLength(2));
+		ui.close();
+		await expect(club2Pay).rejects.toMatchObject({ code: 'cancelled' });
+	});
+
+	it('offers "Use another wallet" on errors when several wallets exist', async () => {
+		const club = fakeClub({ settle: 'expired' });
+		const { pay, ui } = await checkout({ club, wallets: [fakeWallet(), { ...fakeWallet(), id: 'std:Other', name: 'Other' }] });
+		const p = pay({ endpoint: '/api/x402/dance-tip?dancer=1&dance=hiphop' });
+		await vi.waitFor(() => expect(ui.lastError).toBeTruthy());
+		expect(ui.lastError.altLabel).toBe('Use another wallet');
+		expect(ui.lastError.retryLabel ?? 'Try again').toBe('Try again');
+		ui.close();
+		await expect(p).rejects.toMatchObject({ code: 'cancelled' });
+	});
+
 	it('reports a network failure', async () => {
 		const { pay } = await checkout({ club: { fetchImpl: async () => { throw new TypeError('Failed to fetch'); } } });
 		await expect(pay({ endpoint: '/api/x402/dance-tip?dancer=1&dance=hiphop' })).rejects.toMatchObject({ code: 'network' });
+	});
+});
+
+describe('isPendingAfterSend', () => {
+	it.each([
+		[new DOMException('t', 'TimeoutError'), true],
+		[new TypeError('Failed to fetch'), true],
+		[{ code: 'settlement_timeout', serverMessage: 'It may still land; retry the same request with the same payment to check.' }, true],
+		[{ code: 'settlement_timeout', serverMessage: 'The transaction expired before it confirmed. Nothing was charged.' }, false],
+		[{ code: 'replayed', serverMessage: 'This payment is already being settled.' }, true],
+		[{ code: 'replayed', serverMessage: 'This payment was already used. Sign a new transaction.' }, false],
+		[{ code: 'simulation_failed', serverMessage: 'x' }, false],
+	])('%o → %s', (err, pending) => expect(isPendingAfterSend(err)).toBe(pending));
+
+	it('shows the server sentence for replayed and expired payments', () => {
+		expect(classifyError({ code: 'replayed', serverMessage: 'This payment was already used. Sign a new transaction.' }).message).toMatch(/Sign a new transaction/);
+		expect(classifyError({ code: 'blockhash_expired', serverMessage: 'Request a fresh 402 and sign again.' }).message).toMatch(/fresh 402/);
 	});
 });

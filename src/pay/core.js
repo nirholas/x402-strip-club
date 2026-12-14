@@ -57,7 +57,10 @@ export function readPaymentRequired(res, body) {
 export function pickAccept(pr, caip2) {
 	const accepts = Array.isArray(pr?.accepts) ? pr.accepts : [];
 	const exact = accepts.filter((a) => a && a.scheme === 'exact' && typeof a.network === 'string' && a.network.startsWith('solana:'));
-	return exact.find((a) => a.network === caip2) || exact[0] || null;
+	// Never fall back to another network: the wallet would sign for the wrong
+	// cluster. Without a configured network (a foreign club) take the first.
+	if (caip2) return exact.find((a) => a.network === caip2) || null;
+	return exact[0] || null;
 }
 
 /** '0.001 USDC' for an accept. */
@@ -95,7 +98,9 @@ const MESSAGES = {
 	insufficient_sol: 'This wallet needs a little SOL to pay the Solana network fee.',
 	expired: 'The payment took too long and its blockhash expired. Nothing was paid; try again.',
 	settlement_failed: 'The payment could not be settled on Solana. Nothing was charged as a tip; try again.',
-	replayed: 'That payment was already used. Try again to send a fresh one.',
+	replayed: 'That payment was already used.',
+	busy: 'A payment is already open. Finish or close it first.',
+	wrong_network: 'Your wallet is not on the network this club uses. Switch it, then try again.',
 	network: 'Could not reach the club server. Check your connection and try again.',
 	server: 'The club server could not process this payment.',
 	unsupported: 'This club does not accept a payment this checkout can make.',
@@ -112,7 +117,7 @@ export function classifyError(err) {
 	const code = String(err?.code ?? '');
 	const text = `${code} ${err?.error ?? ''} ${err?.message ?? ''}`.toLowerCase();
 	if (code === 'cancelled') return { code, message: MESSAGES.cancelled };
-	if (code && MESSAGES[code] && code !== 'server') return { code, message: err?.message && err.custom ? err.message : MESSAGES[code] };
+	if (code && MESSAGES[code] && code !== 'server') return { code, message: err?.message && err.custom ? err.message : (err?.serverMessage || MESSAGES[code]) };
 	// Wallet rejections: Wallet Standard and injected providers use 4001 or text.
 	if (err?.code === 4001 || /user rejected|rejected the request|user denied|declined|cancell?ed by user|request rejected/.test(text)) {
 		return { code: 'rejected', message: MESSAGES.rejected };
@@ -123,10 +128,10 @@ export function classifyError(err) {
 	if (/insufficient|not enough usdc|no_usdc|token account.*not found|buyer_no_usdc/.test(text)) {
 		return { code: 'insufficient_funds', message: MESSAGES.insufficient_funds };
 	}
+	if (/replay/.test(text)) return { code: 'replayed', message: err?.serverMessage || MESSAGES.replayed };
 	if (/blockhash|expired|block height exceeded|timeout|timed out/.test(text)) {
-		return { code: 'expired', message: MESSAGES.expired };
+		return { code: 'expired', message: err?.serverMessage || MESSAGES.expired };
 	}
-	if (/replay/.test(text)) return { code: 'replayed', message: MESSAGES.replayed };
 	if (/simulat|settle|confirm|send_failed|transaction failed/.test(text)) {
 		return { code: 'settlement_failed', message: err?.serverMessage || MESSAGES.settlement_failed };
 	}
