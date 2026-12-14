@@ -242,9 +242,9 @@ function renderTipRow(rowLike, { live = false, prepend = true } = {}) {
 	const safeLabel = String(label).replace(/[<>&]/g, '');
 	const time = formatTimestamp(timestamp);
 	row.innerHTML = `
-		<span class="club-tip-time">${time}</span>
-		<span class="club-tip-mid"><span class="club-tip-who">${who}</span>${agentBadge} tipped ${dancerName} &rarr; ${safeLabel}</span>
-		<span class="club-tip-amt">${fmtUsd(amountAtomics)}</span>
+		<span class="club-tip-time">${escapeText(time)}</span>
+		<span class="club-tip-mid"><span class="club-tip-who">${escapeText(who)}</span>${agentBadge} tipped ${escapeText(dancerName)} &rarr; ${escapeText(safeLabel)}</span>
+		<span class="club-tip-amt">${escapeText(fmtUsd(amountAtomics))}</span>
 	`;
 	if (prepend) {
 		tipFeedEl.prepend(row);
@@ -2407,11 +2407,11 @@ function renderPoles() {
 		card.innerHTML = `
 			<div class="club-pole-head">
 				<div>
-					<span class="club-dancer-name">${meta.name}</span>
-					<span class="club-dancer-bio" title="${meta.bio}">${meta.bio}</span>
+					<span class="club-dancer-name">${escapeText(meta.name)}</span>
+					<span class="club-dancer-bio" title="${escapeText(meta.bio)}">${escapeText(meta.bio)}</span>
 				</div>
 				<span class="club-pole-row-right">
-					<button type="button" class="club-cam-btn" data-pole="${pole.id}" title="VIP camera for ${meta.name}" aria-label="VIP camera for pole ${pole.id}">VIP</button>
+					<button type="button" class="club-cam-btn" data-pole="${pole.id}" title="VIP camera for ${escapeText(meta.name)}" aria-label="VIP camera for pole ${pole.id}">VIP</button>
 				</span>
 			</div>
 			<div class="club-pole-status" aria-label="Status: Idle">
@@ -2422,7 +2422,7 @@ function renderPoles() {
 			<div class="club-pole-progress" style="display:none" role="progressbar" aria-label="Performance progress" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
 				<div class="club-pole-progress-bar" style="width:0%"></div>
 			</div>
-			<button type="button" class="club-avatar-btn" data-pole="${pole.id}" aria-label="Change ${meta.name}'s avatar" disabled>
+			<button type="button" class="club-avatar-btn" data-pole="${pole.id}" aria-label="Change ${escapeText(meta.name)}'s avatar" disabled>
 				<span class="club-avatar-chip"><span class="club-avatar-initials">${escapeText(meta.name.slice(0, 2).toUpperCase())}</span></span>
 				<span class="club-avatar-meta">
 					<span class="club-avatar-cur">${escapeText(meta.name)}</span>
@@ -2430,7 +2430,7 @@ function renderPoles() {
 				</span>
 			</button>
 			<label class="club-pole-style">
-				<span class="sr-only">Dance style for ${meta.name}</span>
+				<span class="sr-only">Dance style for ${escapeText(meta.name)}</span>
 				Style
 				<select data-dancer="${pole.id}" class="club-pole-select" aria-label="Dance style for pole ${pole.id}">
 					${DANCES.map((d) => `<option value="${d.key}">${d.label}</option>`).join('')}
@@ -2930,7 +2930,7 @@ function renderLeaderboard(rows, windowKey = lbWindow) {
 			: '';
 		div.innerHTML = `
 			<span class="club-lb-rank ${rankClass}" aria-label="Rank ${i + 1}">${rankLabel}</span>
-			<span class="club-lb-name">${name}${unpaidLabel}</span>
+			<span class="club-lb-name">${escapeText(name)}${unpaidLabel}</span>
 			<span class="club-lb-amt" aria-label="Total tipped: ${total > 0 ? fmtUsd(total) : 'none'}">${total > 0 ? fmtUsd(total) : '—'}</span>
 			<span class="club-lb-tips" aria-label="${row.tip_count || 0} tips">${row.tip_count || 0}×</span>
 		`;
