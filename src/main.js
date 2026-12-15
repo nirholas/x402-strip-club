@@ -14,6 +14,7 @@ import './mobile.css';
 import { getConfig, loadClubConfig, priceLabel } from './config.js';
 import { installCheckout } from './pay/index.js';
 import { startPresence, startReactions } from './club-presence.js';
+import { LOCALES, getLocale, loadLocale, switchLocale, t, translatePage } from './i18n.js';
 
 // Replaced at build time by vite.config.js (`define`).
 const STATIC_BUILD = typeof __CLUB_STATIC__ !== 'undefined' && __CLUB_STATIC__;
@@ -45,10 +46,8 @@ function applyConfigToPage(cfg) {
 	}
 	const mode = document.getElementById('club-mode-pill');
 	if (mode) {
-		mode.textContent = cfg.payments === 'x402' ? `x402 · Solana${cfg.network === 'devnet' ? ' devnet' : ''}` : 'Demo mode';
-		mode.title = cfg.payments === 'x402'
-			? 'Tips are real USDC payments on Solana, made with the x402 protocol'
-			: 'Demo mode: tips are simulated and free; no real money moves';
+		mode.textContent = cfg.payments === 'x402' ? `x402 · Solana${cfg.network === 'devnet' ? ' devnet' : ''}` : t('mode.demo');
+		mode.title = cfg.payments === 'x402' ? t('mode.x402Title') : t('mode.demoTitle');
 	}
 	document.documentElement.dataset.payments = cfg.payments;
 }
@@ -65,6 +64,26 @@ async function importScene(path, loader) {
 	}
 }
 
+/** Language menu in the top bar; choosing reloads the page in that language. */
+function mountLanguagePicker() {
+	const top = document.getElementById('club-top');
+	if (!top || document.getElementById('club-lang')) return;
+	const select = document.createElement('select');
+	select.id = 'club-lang';
+	select.className = 'club-pill club-lang';
+	select.setAttribute('aria-label', t('page.language'));
+	for (const [code, name] of Object.entries(LOCALES)) {
+		const opt = document.createElement('option');
+		opt.value = code;
+		opt.lang = code;
+		opt.textContent = name;
+		opt.selected = code === getLocale();
+		select.appendChild(opt);
+	}
+	select.addEventListener('change', () => switchLocale(select.value));
+	top.appendChild(select);
+}
+
 async function startLite(reason) {
 	const { startLiteClub } = await import('./club-lite.js');
 	startLiteClub({ reason });
@@ -72,6 +91,9 @@ async function startLite(reason) {
 }
 
 async function boot() {
+	await loadLocale();
+	translatePage();
+	mountLanguagePicker();
 	if (STATIC_BUILD) {
 		const { installStaticApi } = await import('./static-api/index.js');
 		installStaticApi({ version: VERSION });
@@ -109,7 +131,7 @@ boot().catch((err) => {
 	if (status) {
 		status.hidden = false;
 		status.dataset.kind = 'error';
-		status.textContent = 'The club failed to start. Reload to try again.';
+		status.textContent = t('boot.failed');
 	}
 });
 

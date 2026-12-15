@@ -3,6 +3,7 @@
 
 import { fromAtomics } from '../../shared/money.js';
 import { networkByName } from '../../shared/networks.js';
+import { t } from '../i18n.js';
 
 /** base64(JSON) with UTF-8 safety, as x402 v2 headers carry it. */
 export function encodeHeader(obj) {
@@ -91,21 +92,14 @@ export function payError(code, message, extra = {}) {
 	return Object.assign(new Error(message), { code, ...extra });
 }
 
-const MESSAGES = {
-	no_wallet: 'No Solana wallet found. Install Phantom, Solflare or Backpack, then try again.',
-	rejected: 'You declined the request in your wallet. Nothing was paid.',
-	insufficient_funds: 'Not enough USDC in this wallet for this payment.',
-	insufficient_sol: 'This wallet needs a little SOL to pay the Solana network fee.',
-	expired: 'The payment took too long and its blockhash expired. Nothing was paid; try again.',
-	settlement_failed: 'The payment could not be settled on Solana. Nothing was charged as a tip; try again.',
-	replayed: 'That payment was already used.',
-	busy: 'A payment is already open. Finish or close it first.',
-	wrong_network: 'Your wallet is not on the network this club uses. Switch it, then try again.',
-	network: 'Could not reach the club server. Check your connection and try again.',
-	server: 'The club server could not process this payment.',
-	unsupported: 'This club does not accept a payment this checkout can make.',
-	cancelled: 'Payment cancelled.',
-};
+// Visitor-facing sentence per error code, in the page's language
+// (pay.error.<code> in src/i18n/en.js). Getters, so a lookup reads the locale
+// loaded at boot rather than the one current when this module evaluated.
+const MESSAGE_CODES = ['no_wallet', 'rejected', 'insufficient_funds', 'insufficient_sol', 'expired', 'settlement_failed', 'replayed', 'busy', 'wrong_network', 'network', 'server', 'unsupported', 'cancelled'];
+const MESSAGES = {};
+for (const code of MESSAGE_CODES) {
+	Object.defineProperty(MESSAGES, code, { enumerable: true, get: () => t(`pay.error.${code}`) });
+}
 
 /**
  * Map anything thrown during checkout (wallet errors, server reason codes,

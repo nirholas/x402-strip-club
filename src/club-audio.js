@@ -14,6 +14,7 @@
 // Audio API.
 
 import { localUrl } from './config.js';
+import { t } from './i18n.js';
 
 const AUDIO_BASE = localUrl('/club/audio').replace(/\/$/, '');
 // Try .ogg first (smaller, mono-q4); fall back to .mp3 on Safari/older
@@ -691,3 +692,10 @@ export const TRACK_LABELS = Object.freeze({
 	hiphop: 'Hip Hop mix',
 	pole: 'Pole choreography mix',
 });
+
+/** The track's label in the page's language (audio.track.<name>). */
+export function trackLabel(name) {
+	const key = `audio.track.${name}`;
+	const label = t(key);
+	return label === key ? TRACK_LABELS[name] || name : label;
+}

@@ -9,6 +9,7 @@
 // Reactions are local confetti: a burst of floating emoji over the stage.
 
 import { apiUrl } from './config.js';
+import { t } from './i18n.js';
 
 const HEARTBEAT_MS = 15_000;
 const EMOJIS = { fire: '\u{1F525}', heart: '\u{2764}\u{FE0F}', money: '\u{1F4B0}', clap: '\u{1F44F}' };
@@ -29,7 +30,7 @@ export function showViewerCount(count) {
 	const el = document.getElementById('club-viewer-count');
 	if (el) el.textContent = String(n);
 	const bar = document.getElementById('club-viewer-bar-count');
-	if (bar) bar.textContent = `${n} watching`;
+	if (bar) bar.textContent = t('presence.watching', { count: n });
 }
 
 export function startPresence() {

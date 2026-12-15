@@ -12,6 +12,7 @@
 // rig if one does not.
 
 import { getConfig } from './config.js';
+import { t } from './i18n.js';
 
 export const DANCER_LOOKS = Object.freeze([
 	Object.freeze({ id: '1', name: 'Nyx', bio: 'Neon pink. Fast, precise, all sharp angles.', palette: 'pink', avatar: '/avatars/default.glb' }),
@@ -26,4 +27,11 @@ export function dancerMeta() {
 		...look,
 		name: dancers.find((d) => d.id === look.id)?.name || look.name,
 	}));
+}
+
+/** The dancer's bio in the page's language (dancer.bio.<id>), '' when unknown. */
+export function dancerBio(id) {
+	const key = `dancer.bio.${id}`;
+	const bio = t(key);
+	return bio === key ? DANCER_LOOKS.find((d) => d.id === String(id))?.bio || '' : bio;
 }

@@ -29,6 +29,7 @@ import { onchainBadgeHTML } from './shared/onchain-badge.js';
 
 import { ensureModelViewerOrFallback } from './shared/model-viewer-loader.js';
 import { assetUrl } from './config.js';
+import { t } from './i18n.js';
 const PAGE_SIZE = 24;
 
 // Shared loader: three CDNs, a per-source timeout and a visible fallback on
@@ -61,10 +62,11 @@ const integer = new Intl.NumberFormat('en');
 const AGENT_PH_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1.4"/><circle cx="9.5" cy="13" r="1.1"/><circle cx="14.5" cy="13" r="1.1"/><path d="M2.5 12v3M21.5 12v3"/></svg>`;
 const SEARCH_SVG = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>`;
 
+// Labels are message keys (apk.sort.<key> in src/i18n/en.js).
 const SORTS = [
-	{ key: 'popular', label: 'Popular' },
-	{ key: 'newest', label: 'Newest' },
-	{ key: 'name', label: 'A–Z' },
+	{ key: 'popular', label: 'apk.sort.popular' },
+	{ key: 'newest', label: 'apk.sort.newest' },
+	{ key: 'name', label: 'apk.sort.name' },
 ];
 
 export class AgentPicker {
@@ -80,11 +82,11 @@ export class AgentPicker {
 	 */
 	constructor(opts = {}) {
 		this.opts = {
-			title: opts.title || 'Choose a 3D agent',
+			title: opts.title || t('apk.title'),
 			selectedId: opts.selectedId || '',
 			onchainOnly: !!opts.onchainOnly,
 			sort: SORTS.some((s) => s.key === opts.sort) ? opts.sort : 'popular',
-			ctaLabel: opts.ctaLabel || 'Select agent',
+			ctaLabel: opts.ctaLabel || t('apk.cta'),
 			onSelect: opts.onSelect || (() => {}),
 			onClose: opts.onClose || (() => {}),
 		};
@@ -129,7 +131,7 @@ export class AgentPicker {
 		this._shell = this._buildShell();
 		this._shell.setAttribute('role', 'dialog');
 		this._shell.setAttribute('aria-modal', 'true');
-		this._shell.setAttribute('aria-label', 'Choose an agent');
+		this._shell.setAttribute('aria-label', t('apk.label'));
 		this._overlay.appendChild(this._shell);
 		document.body.appendChild(this._overlay);
 		document.addEventListener('keydown', this._onKey);
@@ -181,28 +183,28 @@ export class AgentPicker {
 		shell.innerHTML = `
 			<div class="apk-header">
 				<span class="apk-title">${esc(this.opts.title)}</span>
-				<button type="button" class="apk-close" aria-label="Close">&times;</button>
+				<button type="button" class="apk-close" aria-label="${esc(t('common.close'))}">&times;</button>
 			</div>
 
 			<div class="apk-toolbar">
 				<div class="apk-search">
 					${SEARCH_SVG}
-					<input type="text" placeholder="Search 3D agents..." autocomplete="off" aria-label="Search agents" />
-					<button type="button" class="apk-search-clear" hidden aria-label="Clear">&times;</button>
+					<input type="text" placeholder="${esc(t('apk.search'))}" autocomplete="off" aria-label="${esc(t('apk.searchLabel'))}" />
+					<button type="button" class="apk-search-clear" hidden aria-label="${esc(t('apk.clear'))}">&times;</button>
 				</div>
-				<div class="apk-sort" role="tablist" aria-label="Sort agents">
+				<div class="apk-sort" role="tablist" aria-label="${esc(t('apk.sortLabel'))}">
 					${SORTS.map((s) => `
-						<button type="button" class="apk-sort-btn${s.key === this._state.sort ? ' active' : ''}" data-sort="${s.key}" role="tab" aria-selected="${s.key === this._state.sort}">${s.label}</button>
+						<button type="button" class="apk-sort-btn${s.key === this._state.sort ? ' active' : ''}" data-sort="${s.key}" role="tab" aria-selected="${s.key === this._state.sort}">${esc(t(s.label))}</button>
 					`).join('')}
 				</div>
 				<label class="apk-onchain-toggle">
 					<input type="checkbox" ${this._state.onchainOnly ? 'checked' : ''} />
-					On-chain
+					${esc(t('apk.onchain'))}
 				</label>
-				<span class="apk-status" aria-live="polite">Loading...</span>
+				<span class="apk-status" aria-live="polite">${esc(t('common.loading'))}</span>
 			</div>
 
-			<div class="apk-skills" aria-label="Skill filters"></div>
+			<div class="apk-skills" aria-label="${esc(t('apk.skills'))}"></div>
 
 			<div class="apk-body">
 				<div class="apk-grid-col">
@@ -210,15 +212,15 @@ export class AgentPicker {
 				</div>
 				<div class="apk-preview-col">
 					<div class="apk-preview-stage">
-						<div class="apk-preview-empty">Select an agent to preview</div>
+						<div class="apk-preview-empty">${esc(t('apk.previewEmpty'))}</div>
 					</div>
 					<div class="apk-preview-head">
-						<h2 class="apk-preview-name">No agent selected</h2>
+						<h2 class="apk-preview-name">${esc(t('apk.noneSelected'))}</h2>
 					</div>
-					<p class="apk-preview-sub">Browse and pick a 3D agent</p>
+					<p class="apk-preview-sub">${esc(t('apk.browse'))}</p>
 					<p class="apk-preview-desc" hidden></p>
 					<div class="apk-preview-skills"></div>
-					<a class="apk-preview-profile" target="_blank" rel="noopener" hidden>View full profile →</a>
+					<a class="apk-preview-profile" target="_blank" rel="noopener" hidden>${esc(t('apk.profile'))}</a>
 					<div class="apk-spacer"></div>
 					<button type="button" class="apk-cta" disabled>${esc(this.opts.ctaLabel)}</button>
 				</div>
@@ -302,7 +304,7 @@ export class AgentPicker {
 			if (!a || this._els.cta.disabled) return;
 			this._els.cta.disabled = true;
 			const prev = this._els.cta.textContent;
-			this._els.cta.textContent = 'Loading…';
+			this._els.cta.textContent = t('common.loading');
 			await this._resolveAvatar(a);
 			this._els.cta.textContent = prev;
 			this.opts.onSelect(a);
@@ -397,7 +399,7 @@ export class AgentPicker {
 				this._els.grid.innerHTML = '';
 				const errDiv = document.createElement('div');
 				errDiv.className = 'apk-error';
-				errDiv.textContent = `Couldn't load agents: ${err.message}. Check your connection and try again.`;
+				errDiv.textContent = t('apk.loadFailed', { error: err.message });
 				this._els.grid.appendChild(errDiv);
 			}
 		} finally {
@@ -430,9 +432,9 @@ export class AgentPicker {
 		div.className = 'apk-empty';
 		const filtered = this._state.query || this._state.skill || this._state.onchainOnly;
 		if (filtered) {
-			div.innerHTML = `No agents match these filters.<br>Try a different search or clear the filters.`;
+			div.innerHTML = `${esc(t('apk.noMatch'))}<br>${esc(t('apk.noMatchHint'))}`;
 		} else {
-			div.innerHTML = `No public 3D agents yet.<a class="apk-empty-cta" href="${esc(assetUrl('/create'))}" target="_blank" rel="noopener">Deploy the first one →</a>`;
+			div.innerHTML = `${esc(t('apk.noneYet'))}<a class="apk-empty-cta" href="${esc(assetUrl('/create'))}" target="_blank" rel="noopener">${esc(t('apk.deployFirst'))}</a>`;
 		}
 		return div;
 	}
@@ -445,7 +447,7 @@ export class AgentPicker {
 		if (a.id === this._state.selected?.id) card.classList.add('selected');
 
 		const thumb = a.avatar_thumbnail
-			? `<img src="${esc(a.avatar_thumbnail)}" alt="${esc(a.name || 'Agent')}" loading="lazy" decoding="async" />`
+			? `<img src="${esc(a.avatar_thumbnail)}" alt="${esc(a.name || t('entrance.agent'))}" loading="lazy" decoding="async" />`
 			: `<div class="apk-card-ph">${AGENT_PH_SVG}</div>`;
 
 		const badge = onchainBadgeHTML(a, { link: false, size: 'sm', showChain: false });
@@ -462,7 +464,7 @@ export class AgentPicker {
 				${thumb}
 			</div>
 			<div class="apk-card-body">
-				<div class="apk-card-name">${esc(a.name || 'Untitled agent')}</div>
+				<div class="apk-card-name">${esc(a.name || t('apk.untitled'))}</div>
 				${desc}
 				<div class="apk-card-meta">
 					${skills}
@@ -488,7 +490,7 @@ export class AgentPicker {
 		}
 
 		// Header: name + on-chain badge
-		this._els.previewName.textContent = a.name || 'Untitled agent';
+		this._els.previewName.textContent = a.name || t('apk.untitled');
 		this._els.previewHead.querySelector('.apk-card-badge')?.remove();
 		const badge = onchainBadgeHTML(a, { link: false, size: 'sm', showChain: true });
 		if (badge) {
@@ -501,8 +503,8 @@ export class AgentPicker {
 		// Subtitle
 		const chats = Number(a.chat_count) || 0;
 		const bits = [];
-		if (chats) bits.push(`${compact.format(chats)} chats`);
-		bits.push(a.is_registered ? 'On-chain agent' : 'Gallery agent');
+		if (chats) bits.push(t('apk.chats', { n: compact.format(chats) }));
+		bits.push(t(a.is_registered ? 'apk.onchainAgent' : 'apk.galleryAgent'));
 		this._els.previewSub.textContent = bits.join(' · ');
 
 		// Description
@@ -547,7 +549,7 @@ export class AgentPicker {
 		if (a.avatar_thumbnail) {
 			const img = document.createElement('img');
 			img.src = a.avatar_thumbnail;
-			img.alt = a.name || 'Agent';
+			img.alt = a.name || t('entrance.agent');
 			img.style.cssText = 'width:100%;height:100%;object-fit:contain;opacity:.5';
 			stage.appendChild(img);
 		}
@@ -604,7 +606,7 @@ export class AgentPicker {
 		if (modelUrl) {
 			const mv = document.createElement('model-viewer');
 			mv.setAttribute('src', modelUrl);
-			mv.setAttribute('alt', a.name || 'Gallery agent');
+			mv.setAttribute('alt', a.name || t('apk.galleryAgent'));
 			mv.setAttribute('camera-controls', '');
 			mv.setAttribute('auto-rotate', '');
 			mv.setAttribute('rotation-per-second', '16deg');
@@ -617,13 +619,13 @@ export class AgentPicker {
 		} else if (thumb) {
 			const img = document.createElement('img');
 			img.src = thumb;
-			img.alt = a.name || 'Agent';
+			img.alt = a.name || t('entrance.agent');
 			img.style.cssText = 'width:100%;height:100%;object-fit:contain';
 			stage.appendChild(img);
 		} else {
 			const div = document.createElement('div');
 			div.className = 'apk-preview-empty';
-			div.textContent = 'This agent has no avatar yet.';
+			div.textContent = t('apk.noAvatar');
 			stage.appendChild(div);
 		}
 	}
@@ -645,12 +647,12 @@ export class AgentPicker {
 	_updateStatus() {
 		if (!this._els.status) return;
 		if (this._state.loading && this._state.loaded === 0) {
-			this._els.status.textContent = 'Loading...';
+			this._els.status.textContent = t('common.loading');
 			return;
 		}
 		const n = integer.format(this._state.loaded);
-		const word = this._state.loaded === 1 ? 'agent' : 'agents';
-		this._els.status.textContent = this._state.hasMore ? `${n}+ ${word}` : `${n} ${word}`;
+		const key = this._state.hasMore ? 'apk.countMore' : this._state.loaded === 1 ? 'apk.countOne' : 'apk.count';
+		this._els.status.textContent = t(key, { n });
 	}
 
 	// ── Keyboard ────────────────────────────────────────────────────────
