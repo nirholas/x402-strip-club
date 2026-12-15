@@ -1085,6 +1085,7 @@ curl -s localhost:8787/.well-known/x402
 curl -s localhost:8787/openapi.json
 curl -s localhost:8787/llms.txt
 curl -s -H "Authorization: Bearer $CLUB_METRICS_TOKEN" localhost:8787/metrics
+curl -s -o /dev/null -w '%{http_code}\n' localhost:8787/api/csp-report -H 'content-type: application/csp-report' -d '{"csp-report":{"effective-directive":"img-src","blocked-uri":"https://example.com/a.png"}}'
 ```
 
 ## Admin
