@@ -83,8 +83,15 @@ the HTTP 402 directly or through the bundled MCP server (stdio `bin/mcp.mjs`, St
 
 ## Awaiting owner
 - [client] Real wallet signing: test the checkout with Phantom/Solflare/Backpack on devnet (needs a funded devnet wallet with devnet USDC; `CLUB_PAYMENTS=x402 SOLANA_NETWORK=devnet CLUB_PAY_TO=<your wallet> npm start`, then tip from the browser). Fakes cover the flow in tests/client/pay.test.js.
-- [docs] Publish to npm (`npm publish` from clean main; needs npm login) — prerequisite for most MCP directories.
-- [docs] MCP Registry: `mcp-publisher login github && mcp-publisher publish` (after npm). Steps in docs/launch/listings.md.
+- [docs] Publish to npm — READY, verified 2026-12-15 at commit 8d95b50: clean clone, `npm ci`, `npx vitest run` 32 files / 460 tests pass, `npm run check` OK, `npm pack` = 65 files, 194.7 kB (no docs/launch, no ledger); the packed tarball installed into an empty project runs both bins (`x402-strip-club-mcp --version` → 1.0.0; `x402-strip-club` serves /api/health and /mcp with all 8 tools). `npm whoami` = nirholas. The agent's `npm publish` was refused by the auto-mode permission check, so run it yourself:
+  ```sh
+  git clone https://github.com/nirholas/x402-strip-club.git && cd x402-strip-club
+  git checkout 8d95b50            # or a later commit you have tested; then bump to 1.0.1
+  npm publish --access public
+  git tag v1.0.0 8d95b50 && git push origin v1.0.0
+  gh release create v1.0.0 --title "x402 Strip Club 1.0.0" --notes-file <(sed -n '/## \[1.0.0\]/,/^## \[/p' CHANGELOG.md)
+  ```
+- [docs] MCP Registry (after npm): mcp-publisher v1.8.31 (`gh release download v1.8.31 -R modelcontextprotocol/registry -p 'mcp-publisher_linux_amd64.tar.gz'`); `mcp-publisher login github` (device code in the browser, or `--token <GitHub PAT>`), then `mcp-publisher publish` in the repo root. server.json validated by the client session.
 - [docs] Awesome-list PRs: opening a PR on punkpeye/awesome-mcp-servers was refused by this machine's agent permission policy (outward action on another owner's repo), so none were opened. Run them yourself or allow `gh pr create` on third-party repos; entries in docs/launch/listings.md. Glama is already indexed (badge live, README backlink 4bb6bde).
 - [docs] Smithery (deploy from smithery.yaml), Glama (claim via glama.json), PulseMCP and mcp.so submissions; awesome-list PRs (punkpeye/awesome-mcp-servers "Gaming", xpaysh/awesome-x402 "Games & On-Chain Apps", Merit-Systems/awesome-x402) — exact entry text in docs/launch/listings.md.
 - [docs] Upload `docs/media/banner.png` (1280×640) as the GitHub social preview (Settings → General; web UI only).
