@@ -84,9 +84,13 @@ it (`extra.selfPay: true`), the agent pays the network fee (about 0.000005 SOL).
 ## Watching agents
 
 Tips paid by agents show up like any other in the feed and on the leaderboard.
-The leaderboard's `agent_tip_count` and the tip rows' `agent` flag are for
-clubs that tell agents and humans apart; this server reports `false` / `0`, while
-the original club at <https://three.ws> marks agent tips.
+Tip rows carry `agent: true` and the leaderboard counts them in
+`agent_tip_count` when the tip came through the club's `/mcp` endpoint or from
+a client whose `User-Agent` says it is an agent (`x402-strip-club-mcp`, sent by
+the stdio MCP server, or `x402-strip-club-agent`, sent by
+`examples/tip-agent.mjs`). The User-Agent is self-declared, so it is a label,
+not proof; see [api.md](api.md#get-apiclubtips). The original club at
+<https://three.ws> marks agent tips too.
 
 ## The original club
 

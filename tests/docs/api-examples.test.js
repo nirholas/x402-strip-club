@@ -70,6 +70,18 @@ describe('docs/api.md examples match real responses', () => {
 		expect(diff(r.body.tips[0], doc.tips[0])).toEqual(SAME);
 	});
 
+	it('agent / agent_tip_count mean what docs/api.md says', async () => {
+		expect(API_MD).toMatch(/User-Agent[\s\S]{0,40}contains `x402-strip-club-mcp`/);
+		expect(API_MD).not.toMatch(/always\s+`false`\s+and\s+`0`/);
+		const before = (await call(t.base, '/api/club/leaderboard?window=day')).body.rows.find((r) => r.dancer === '1').agent_tip_count;
+		await call(t.base, '/api/x402/dance-tip?dancer=1&dance=rumba', { headers: { 'user-agent': 'x402-strip-club-agent (examples/tip-agent.mjs)' } });
+		expect((await call(t.base, '/api/club/tips?limit=1')).body.tips[0].agent).toBe(true);
+		await call(t.base, '/api/x402/dance-tip?dancer=1&dance=rumba');
+		expect((await call(t.base, '/api/club/tips?limit=1')).body.tips[0].agent).toBe(false);
+		const after = (await call(t.base, '/api/club/leaderboard?window=day')).body.rows.find((r) => r.dancer === '1').agent_tip_count;
+		expect(after).toBe(before + 1);
+	});
+
 	it('GET /api/club/leaderboard', async () => {
 		const r = await call(t.base, '/api/club/leaderboard?window=day');
 		const doc = documented('GET /api/club/leaderboard');

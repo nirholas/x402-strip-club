@@ -65,6 +65,21 @@ describe.each(targets)('%s store', (_kind, make) => {
 		expect(await store.countTipsByPayer(tip(1).payer)).toBeGreaterThanOrEqual(2);
 	});
 
+	it('keeps the agent flag and counts agent tips per dancer', async () => {
+		const before = (await store.tipTotals()).find((r) => r.dancer === '3')?.agent_tip_count ?? 0;
+		const human = await store.insertTip(tip(3, { dancer: '3' }));
+		const bot = await store.insertTip(tip(4, { dancer: '3', agent: true }));
+		expect(human.agent).toBe(false);
+		expect(bot.agent).toBe(true);
+		const listed = await store.listTips({ dancer: '3', limit: 2 });
+		expect(listed.map((t) => t.agent)).toEqual([true, false]);
+		const all = (await store.tipTotals()).find((r) => r.dancer === '3');
+		expect(all.agent_tip_count).toBe(before + 1);
+		const windowed = (await store.tipTotals({ since: new Date(Date.now() - 60_000) })).find((r) => r.dancer === '3');
+		expect(windowed.agent_tip_count).toBeGreaterThanOrEqual(1);
+		expect(windowed.agent_tip_count).toBeLessThanOrEqual(windowed.tip_count);
+	});
+
 	it('reserves a payment exactly once and moves it through its states', async () => {
 		const signature = `res-${Math.random()}`;
 		const [r1, r2] = await Promise.all([

@@ -463,3 +463,48 @@ describe('trust proxy', () => {
 		expect((await as('10.0.0.2')).status).toBe(200);
 	});
 });
+
+describe('agent tips', () => {
+	let t;
+	beforeAll(async () => {
+		t = await startApp();
+	});
+	afterAll(() => t.close());
+
+	const lastTip = async () => (await call(t.base, '/api/club/tips?limit=1')).body.tips[0];
+	const board = async () => (await call(t.base, '/api/club/leaderboard?window=day')).body.rows.find((r) => r.dancer === '3');
+
+	it('a plain request is not an agent tip, even with a forged internal header', async () => {
+		expect((await call(t.base, '/api/x402/dance-tip?dancer=3&dance=rumba')).status).toBe(200);
+		expect((await lastTip()).agent).toBe(false);
+		expect((await call(t.base, '/api/x402/dance-tip?dancer=3&dance=rumba', { headers: { 'x-club-internal-client': 'guess 10.0.0.1' } })).status).toBe(200);
+		expect((await lastTip()).agent).toBe(false);
+		expect((await board()).agent_tip_count).toBe(0);
+	});
+
+	it('the stdio MCP server and tip-agent user agents count as agents', async () => {
+		for (const ua of ['x402-strip-club-mcp', 'x402-strip-club-agent (examples/tip-agent.mjs)']) {
+			expect((await call(t.base, '/api/x402/dance-tip?dancer=3&dance=spin', { headers: { 'user-agent': ua } })).status).toBe(200);
+			expect((await lastTip()).agent).toBe(true);
+		}
+		expect((await board())).toMatchObject({ tip_count: 4, agent_tip_count: 2 });
+	});
+
+	it('a tip_dancer call on the remote /mcp endpoint is an agent tip', async () => {
+		const r = await call(t.base, '/mcp', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'tip_dancer', arguments: { dancer: '3', dance: 'combo' } } }),
+		});
+		expect(r.body.result.isError).toBeUndefined();
+		const tip = await lastTip();
+		expect(tip).toMatchObject({ dance: 'combo', agent: true });
+		expect((await board()).agent_tip_count).toBe(3);
+		const recent = await call(t.base, '/mcp', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'leaderboard', arguments: { window: 'day' } } }),
+		});
+		expect(recent.body.result.structuredContent.rows.find((row) => row.dancer === '3').agentTips).toBe(3);
+	});
+});

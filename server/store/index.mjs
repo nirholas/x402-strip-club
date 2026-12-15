@@ -22,6 +22,7 @@
  * @property {string|Date} started_at
  * @property {string|Date} ends_at
  * @property {boolean} [demo]
+ * @property {boolean} [agent]   came through the MCP endpoint or a self-declared agent client (see app.mjs isAgentRequest)
  *
  * @typedef {Required<TipInput> & { started_at: string, ends_at: string, created_at: string }} TipRecord
  *   timestamps are ISO-8601 strings
@@ -49,7 +50,7 @@
  * @property {() => Promise<void>} init  connect, migrate, start listening
  * @property {(tip: TipInput) => Promise<TipRecord|null>} insertTip  emits to onTip listeners (every instance, for postgres)
  * @property {(q?: { limit?: number, dancer?: string|null }) => Promise<TipRecord[]>} listTips  newest first
- * @property {(q?: { since?: Date|null }) => Promise<Array<{ dancer: string, total_atomics: string, tip_count: number }>>} tipTotals  only dancers with tips
+ * @property {(q?: { since?: Date|null }) => Promise<Array<{ dancer: string, total_atomics: string, tip_count: number, agent_tip_count: number }>>} tipTotals  only dancers with tips
  * @property {(payer: string) => Promise<number>} countTipsByPayer
  * @property {(p: { signature: string, route: string, payer?: string|null, amount_atomics?: string|null, network?: string|null,
  *   exclusivePayer?: boolean, staleBefore?: Date|null }) => Promise<{ reserved: boolean, payment: PaymentRecord|null, busy?: boolean }>} reservePayment

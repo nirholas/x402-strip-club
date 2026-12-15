@@ -9,7 +9,7 @@ import { runMigrations } from '../migrate.mjs';
 
 const CHANNEL = 'club_tips';
 
-const TIP_COLUMNS = 'ticket_id, dancer, dance, clip, label, payer, network, amount_atomics, asset, transaction, started_at, ends_at, demo, created_at';
+const TIP_COLUMNS = 'ticket_id, dancer, dance, clip, label, payer, network, amount_atomics, asset, transaction, started_at, ends_at, demo, agent, created_at';
 
 const iso = (v) => (v == null ? null : new Date(v).toISOString());
 
@@ -30,6 +30,7 @@ function shapeTip(r) {
 		ends_at: iso(r.ends_at),
 		created_at: iso(r.created_at),
 		demo: r.demo === true,
+		agent: r.agent === true,
 	};
 }
 
@@ -90,10 +91,10 @@ export async function createPostgresStore({ url, logger, migrate = true, max = 1
 			const rows = await sql`
 				with ins as (
 					insert into club_tips (ticket_id, dancer, dance, clip, label, payer, network,
-						amount_atomics, asset, transaction, started_at, ends_at, demo)
+						amount_atomics, asset, transaction, started_at, ends_at, demo, agent)
 					values (${tip.ticket_id}, ${tip.dancer}, ${tip.dance}, ${tip.clip ?? null}, ${tip.label ?? null},
 						${tip.payer ?? null}, ${tip.network ?? null}, ${tip.amount_atomics ?? null}, ${tip.asset ?? null},
-						${tip.transaction ?? null}, ${iso(tip.started_at)}, ${iso(tip.ends_at)}, ${tip.demo === true})
+						${tip.transaction ?? null}, ${iso(tip.started_at)}, ${iso(tip.ends_at)}, ${tip.demo === true}, ${tip.agent === true})
 					on conflict (ticket_id) do nothing
 					returning ${sql.unsafe(TIP_COLUMNS)}
 				)
@@ -111,11 +112,13 @@ export async function createPostgresStore({ url, logger, migrate = true, max = 1
 
 		async tipTotals({ since = null } = {}) {
 			const rows = since
-				? await sql`select dancer, coalesce(sum(amount_atomics), 0)::text as total_atomics, count(*)::int as tip_count
+				? await sql`select dancer, coalesce(sum(amount_atomics), 0)::text as total_atomics, count(*)::int as tip_count,
+					count(*) filter (where agent)::int as agent_tip_count
 					from club_tips where created_at >= ${since} group by dancer`
-				: await sql`select dancer, coalesce(sum(amount_atomics), 0)::text as total_atomics, count(*)::int as tip_count
+				: await sql`select dancer, coalesce(sum(amount_atomics), 0)::text as total_atomics, count(*)::int as tip_count,
+					count(*) filter (where agent)::int as agent_tip_count
 					from club_tips group by dancer`;
-			return rows.map((r) => ({ dancer: r.dancer, total_atomics: r.total_atomics, tip_count: r.tip_count }));
+			return rows.map((r) => ({ dancer: r.dancer, total_atomics: r.total_atomics, tip_count: r.tip_count, agent_tip_count: r.agent_tip_count }));
 		},
 
 		async countTipsByPayer(payer) {

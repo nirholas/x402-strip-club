@@ -43,6 +43,8 @@ const NETWORKS = {
 	'solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1': { name: 'devnet', usdc: '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU', rpc: 'https://api.devnet.solana.com', explorer: (s) => `https://solscan.io/tx/${s}?cluster=devnet` },
 };
 const USDC_DECIMALS = 6;
+// Names this client as an agent, so the club counts its tips as agent tips.
+const USER_AGENT = 'x402-strip-club-agent (examples/tip-agent.mjs)';
 
 const { values: opts } = parseArgs({
 	options: {
@@ -94,7 +96,7 @@ async function main() {
 
 	// 1. Ask. A free resource (demo mode, free door) answers right away.
 	console.log(`GET ${resource}`);
-	const first = await fetch(resource);
+	const first = await fetch(resource, { headers: { 'user-agent': USER_AGENT } });
 	if (first.ok) {
 		const body = await first.json();
 		console.log(body.demo ? '\nDemo mode: nothing was paid.' : '\nFree: nothing was paid.');
@@ -141,7 +143,7 @@ async function main() {
 	// yet (retrySamePayment, payment_in_progress, a dropped connection), send
 	// the SAME payment again: signing a new one would pay twice if both land.
 	console.log('\nSending payment...');
-	const send = () => fetch(resource, { headers: { 'PAYMENT-SIGNATURE': xPayment } })
+	const send = () => fetch(resource, { headers: { 'PAYMENT-SIGNATURE': xPayment, 'user-agent': USER_AGENT } })
 		.then(async (res) => ({ res, body: await res.json().catch(() => ({})) }))
 		.catch(() => null);
 	const unknown = (r) => !r || r.body.retrySamePayment === true || r.body.error === 'payment_in_progress';

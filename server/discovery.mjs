@@ -345,14 +345,14 @@ export function openApi(config, baseUrl, { servers } = {}) {
 					properties: {
 						ticket_id: { type: 'string' }, dancer: { type: 'string' }, dance: { type: 'string' }, label: { type: 'string' }, payer: { type: ['string', 'null'] }, network: { type: ['string', 'null'] },
 						amount_atomics: { type: ['string', 'null'] }, transaction: { type: ['string', 'null'] }, started_at: { type: 'string' }, ends_at: { type: 'string' }, created_at: { type: 'string' },
-						agent: { type: 'boolean' }, demo: { type: 'boolean' }, durationSec: { type: 'number' }, track: { type: 'string' },
+						agent: { type: 'boolean', description: 'Sent through the club\'s /mcp endpoint, or by a client whose User-Agent contains x402-strip-club-mcp or x402-strip-club-agent (self-declared).' }, demo: { type: 'boolean' }, durationSec: { type: 'number' }, track: { type: 'string' },
 					},
 				},
 				Leaderboard: {
 					type: 'object',
 					properties: {
 						window: { type: 'string' },
-						rows: { type: 'array', items: { type: 'object', properties: { dancer: { type: 'string' }, display_name: { type: 'string' }, total_atomics: { type: 'string' }, tip_count: { type: 'integer' }, agent_tip_count: { type: 'integer' } } } },
+						rows: { type: 'array', items: { type: 'object', properties: { dancer: { type: 'string' }, display_name: { type: 'string' }, total_atomics: { type: 'string' }, tip_count: { type: 'integer' }, agent_tip_count: { type: 'integer', description: 'Tips with agent: true.' } } } },
 					},
 				},
 				ClubConfig: {

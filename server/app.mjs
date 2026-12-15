@@ -65,8 +65,16 @@ const MCP_CORS = Object.freeze({
 
 /** A stored tip as the API returns it: the row plus the choreography to replay it. */
 export function tipRow(record) {
-	return { ...record, agent: false, ...(styleChoreography(record.dance) ?? {}) };
+	return { ...record, agent: record.agent === true, ...(styleChoreography(record.dance) ?? {}) };
 }
+
+/**
+ * User-Agent tokens of agent clients: the stdio MCP server sends
+ * `x402-strip-club-mcp`, examples/tip-agent.mjs `x402-strip-club-agent`.
+ * Self-declared, so it only labels a tip; the remote /mcp endpoint's own
+ * calls are recognised by the per-process secret instead.
+ */
+export const AGENT_USER_AGENT = /\bx402-strip-club-(?:mcp|agent)\b/i;
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
 
@@ -348,7 +356,7 @@ export function createApp({
 
 	// ── routes ───────────────────────────────────────────────────────────
 
-	async function recordTip(ticket) {
+	async function recordTip(ticket, agent = false) {
 		const row = {
 			ticket_id: ticket.ticketId,
 			dancer: ticket.dancer,
@@ -363,6 +371,7 @@ export function createApp({
 			started_at: ticket.startsAt,
 			ends_at: ticket.endsAt,
 			demo: ticket.demo === true,
+			agent: agent === true,
 		};
 		try {
 			await store.insertTip(row);
@@ -515,7 +524,7 @@ export function createApp({
 					display_name: d.name,
 					total_atomics: byDancer.get(d.id)?.total_atomics ?? '0',
 					tip_count: byDancer.get(d.id)?.tip_count ?? 0,
-					agent_tip_count: 0,
+					agent_tip_count: byDancer.get(d.id)?.agent_tip_count ?? 0,
 					unpaid_atomics: '0',
 				}));
 				rows.sort((a, b) => {
@@ -547,7 +556,7 @@ export function createApp({
 				const style = pickStyle(ctx.url.searchParams.get('dance'));
 				await paid(ctx, 'tip', async ({ payer, transaction, demo, requirement }) => {
 					const ticket = buildTicket({ dancer, style, payer, requirement, ticketId: randomUUID(), transaction, demo });
-					await recordTip(ticket);
+					await recordTip(ticket, ctx.agent);
 					return ticket;
 				});
 			},
@@ -699,16 +708,20 @@ export function createApp({
 	 * @param {import('node:http').ServerResponse} res
 	 * @param {() => void} [next] connect-style fallthrough (Vite dev server)
 	 */
-	/** The client address; for the MCP endpoint's own loopback calls, the address of the caller behind them. */
-	function callerIp(req) {
+	/**
+	 * The client address; for the MCP endpoint's own loopback calls (proven by
+	 * the per-process secret), the address of the caller behind them.
+	 * @returns {{ ip: string, viaMcp: boolean }}
+	 */
+	function caller(req) {
 		const claimed = req.headers[INTERNAL_CLIENT_HEADER];
 		if (typeof claimed === 'string' && isLoopback(req.socket?.remoteAddress ?? '')) {
 			const space = claimed.indexOf(' ');
 			const token = space > 0 ? claimed.slice(0, space) : '';
 			const ip = claimed.slice(space + 1).trim();
-			if (ip && ip.length <= 64 && timingSafeEqual(sha(token), internalTokenHash)) return ip;
+			if (ip && ip.length <= 64 && timingSafeEqual(sha(token), internalTokenHash)) return { ip, viaMcp: true };
 		}
-		return clientIp(req, config.trustProxy);
+		return { ip: clientIp(req, config.trustProxy), viaMcp: false };
 	}
 
 	async function handle(req, res, next) {
@@ -720,7 +733,11 @@ export function createApp({
 		}
 		const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
 		const method = req.method ?? 'GET';
-		const ctx = { req, res, url, ip: callerIp(req), baseUrl: originFor(req, config) };
+		const who = caller(req);
+		// An agent tip: through this club's /mcp (proven), or from a client that
+		// says it is an agent (stdio MCP server, tip-agent example).
+		const agent = who.viaMcp || AGENT_USER_AGENT.test(String(req.headers['user-agent'] ?? ''));
+		const ctx = { req, res, url, ip: who.ip, agent, baseUrl: originFor(req, config) };
 		ctx.limitKey = limitKey(ctx.ip);
 		ctx.resourceUrl = `${ctx.baseUrl}${url.pathname}${url.search}`;
 		let label = 'not_found';

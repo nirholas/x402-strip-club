@@ -19,7 +19,7 @@ export function createMemoryStore({ now = () => Date.now() } = {}) {
 	/** @type {import('./index.mjs').TipRecord[]} oldest first */
 	let tips = [];
 	const ticketIds = new Set();
-	/** @type {Map<string, { total: bigint, count: number }>} */
+	/** @type {Map<string, { total: bigint, count: number, agents: number }>} */
 	const allTime = new Map();
 	/** @type {Map<string, number>} */
 	const visits = new Map();
@@ -76,12 +76,14 @@ export function createMemoryStore({ now = () => Date.now() } = {}) {
 				ends_at: iso(tip.ends_at),
 				created_at: iso(now()),
 				demo: tip.demo === true,
+				agent: tip.agent === true,
 			};
 			tips.push(record);
 			ticketIds.add(record.ticket_id);
-			const agg = allTime.get(record.dancer) ?? { total: 0n, count: 0 };
+			const agg = allTime.get(record.dancer) ?? { total: 0n, count: 0, agents: 0 };
 			agg.total += BigInt(record.amount_atomics ?? 0);
 			agg.count += 1;
+			if (record.agent) agg.agents += 1;
 			allTime.set(record.dancer, agg);
 			if (record.payer) visits.set(record.payer, (visits.get(record.payer) ?? 0) + 1);
 			if (tips.length > MAX_TIPS) {
@@ -103,19 +105,20 @@ export function createMemoryStore({ now = () => Date.now() } = {}) {
 
 		async tipTotals({ since = null } = {}) {
 			if (!since) {
-				return [...allTime].map(([dancer, a]) => ({ dancer, total_atomics: a.total.toString(), tip_count: a.count }));
+				return [...allTime].map(([dancer, a]) => ({ dancer, total_atomics: a.total.toString(), tip_count: a.count, agent_tip_count: a.agents }));
 			}
 			const cutoff = since.getTime();
 			const by = new Map();
 			for (let i = tips.length - 1; i >= 0; i--) {
 				const t = tips[i];
 				if (Date.parse(t.created_at) < cutoff) break;
-				const a = by.get(t.dancer) ?? { total: 0n, count: 0 };
+				const a = by.get(t.dancer) ?? { total: 0n, count: 0, agents: 0 };
 				a.total += BigInt(t.amount_atomics ?? 0);
 				a.count += 1;
+				if (t.agent) a.agents += 1;
 				by.set(t.dancer, a);
 			}
-			return [...by].map(([dancer, a]) => ({ dancer, total_atomics: a.total.toString(), tip_count: a.count }));
+			return [...by].map(([dancer, a]) => ({ dancer, total_atomics: a.total.toString(), tip_count: a.count, agent_tip_count: a.agents }));
 		},
 
 		async countTipsByPayer(payer) {

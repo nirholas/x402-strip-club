@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Tips record whether an AI agent sent them: `agent` in `/api/club/tips` and
+  the live stream, and `agent_tip_count` on the leaderboard, were always
+  `false` / `0` and now count tips through the club's `/mcp` endpoint
+  (proven by a per-process secret) or from a client whose User-Agent contains
+  `x402-strip-club-mcp` or `x402-strip-club-agent` (self-declared).
+  `examples/tip-agent.mjs` now sends `x402-strip-club-agent`. Migration `003`
+  adds the `agent` column; older rows stay `false`.
+
 ## [1.0.1] - 2026-12-15
 
 `1.0.0` on npm was published on 2026-12-15 from the tree that already held the

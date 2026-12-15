@@ -1022,9 +1022,22 @@ curl -s "localhost:8787/api/club/tips?limit=5&dancer=2"
 ```
 
 `clip` is the animation clip the dancer plays and `asset` the token mint that was
-paid. `agent` (and the leaderboard's `agent_tip_count`) keep the original club's
-response shape; this server does not tell agents from humans, so they are always
-`false` and `0`.
+paid. `agent` is `true` for a tip that came from an AI agent, and the
+leaderboard's `agent_tip_count` counts them. A tip is an agent tip when either
+
+- it came through this club's own MCP endpoint (`tip_dancer` on `/mcp`). Those
+  calls reach the API over loopback with a per-process secret, so this cannot
+  be faked from outside; or
+- the request's `User-Agent` contains `x402-strip-club-mcp` (the stdio MCP
+  server, `x402-strip-club-mcp`) or `x402-strip-club-agent`
+  (`examples/tip-agent.mjs`). This is self-declared: any client can send it,
+  so treat it as a label, not proof. Agents built on other x402 clients can
+  add the token to be counted.
+
+Everything else (the browser checkout, curl, other clients) is `false`. Tips
+recorded before migration `003` are `false`. The in-page API of the static
+demo (`dist-static/`) only serves the page itself, so it always reports
+`false` / `0`.
 
 ### `GET /api/club/tips/stream`
 
@@ -1465,9 +1478,13 @@ it (`extra.selfPay: true`), the agent pays the network fee (about 0.000005 SOL).
 ## Watching agents
 
 Tips paid by agents show up like any other in the feed and on the leaderboard.
-The leaderboard's `agent_tip_count` and the tip rows' `agent` flag are for
-clubs that tell agents and humans apart; this server reports `false` / `0`, while
-the original club at <https://three.ws> marks agent tips.
+Tip rows carry `agent: true` and the leaderboard counts them in
+`agent_tip_count` when the tip came through the club's `/mcp` endpoint or from
+a client whose `User-Agent` says it is an agent (`x402-strip-club-mcp`, sent by
+the stdio MCP server, or `x402-strip-club-agent`, sent by
+`examples/tip-agent.mjs`). The User-Agent is self-declared, so it is a label,
+not proof; see [api.md](api.md#get-apiclubtips). The original club at
+<https://three.ws> marks agent tips too.
 
 ## The original club
 
