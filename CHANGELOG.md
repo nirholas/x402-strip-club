@@ -100,7 +100,6 @@ subcommand and the npm install commands.
 
 ### Security
 
-
 - The stdio MCP payer and `examples/tip-agent.mjs` pay only Circle USDC on
   mainnet or devnet (exact mint, 6 decimals). Before, an accept merely
   labelled "USDC" by a hostile club could make the agent sign a transfer of
