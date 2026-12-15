@@ -44,6 +44,10 @@ subcommand and the npm install commands.
 
 ### Added
 
+- `npm run build:site` writes `_site/_headers` with the Content-Security-Policy
+  (enforced) for Cloudflare Pages and Netlify. The docs pages' copy-button
+  script moved from an inline `<script>` to `assets/site.js` so it runs under
+  that policy.
 - `npx -y x402-strip-club mcp` runs the stdio MCP server (same as
   `x402-strip-club-mcp`). The MCP Registry entry (server.json) uses it, because
   registry clients can only append arguments to `npx x402-strip-club`, which on

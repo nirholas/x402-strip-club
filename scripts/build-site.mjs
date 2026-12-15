@@ -6,7 +6,8 @@
 //   _site/demo/                   the static demo build (dist-static/), when built
 //   _site/llms.txt, sitemap.xml, robots.txt, openapi.json, .well-known/*
 //                                 discovery files from server/discovery.mjs
-//   _site/assets/site.css, og.png, favicon.svg, 404.html, .nojekyll
+//   _site/assets/site.css, site.js, og.png, favicon.svg, 404.html, .nojekyll
+//   _site/_headers                Content-Security-Policy for Cloudflare Pages / Netlify
 //
 //   npm run build:static   # optional, for the live demo
 //   npm run build:site
@@ -269,15 +270,35 @@ function footer(root) {
 		</nav>
 	</div>
 </footer>
-<script>
-for (const b of document.querySelectorAll('button.copy')) {
+<script src="${root}assets/site.js" defer></script>`;
+}
+
+// Copy buttons. A file, not an inline <script>, so the site works under a
+// Content-Security-Policy without 'unsafe-inline' (see _headers below).
+const SITE_JS = `for (const b of document.querySelectorAll('button.copy')) {
 	b.addEventListener('click', async () => {
 		const code = b.parentElement.querySelector('code');
 		try { await navigator.clipboard.writeText(code.innerText); b.textContent = 'Copied'; } catch { b.textContent = 'Select + copy'; }
 		setTimeout(() => { b.textContent = 'Copy'; }, 1600);
 	});
 }
-</script>`;
+`;
+
+/**
+ * Response headers for Cloudflare Pages / Netlify (GitHub Pages ignores the
+ * file): the server's Content-Security-Policy, enforced, since the static demo
+ * is simulated and never talks to a wallet. Violations have nowhere to be
+ * reported on a static host, so there is no report-uri.
+ */
+async function headersFile() {
+	const { buildPolicy } = await import('../server/csp.mjs');
+	const policy = buildPolicy({ assetOrigin: process.env.CLUB_ASSET_ORIGIN || 'https://three.ws', frameAncestors: ["'self'"] });
+	return `# Cloudflare Pages / Netlify response headers. GitHub Pages ignores this file.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: ${policy}
+`;
 }
 
 const codeBlock = (text, lang = '') => `<div class="code"><pre><code${lang ? ` data-lang="${lang}"` : ''}>${esc(text)}</code></pre><button type="button" class="copy" aria-label="Copy code">Copy</button></div>`;
@@ -775,6 +796,8 @@ async function main() {
 	const docs = rels.map((rel) => renderDoc(rel, readFileSync(join(DOCS, rel), 'utf8'), docSet));
 
 	write('assets/site.css', CSS);
+	write('assets/site.js', SITE_JS);
+	write('_headers', await headersFile());
 	write('index.html', landing(docs));
 	docs.forEach((page, i) => write(page.pagePath, docPage(page, docs, i)));
 	for (const asset of new Set(docs.flatMap((d) => [...d.assets]))) {

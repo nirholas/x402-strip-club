@@ -87,7 +87,10 @@ browser; for real payments you need the server.
 
 `npm run build:site` builds the project website (landing page, these docs and
 the static demo under `/demo/`) into `_site/`. The
-[Pages workflow](../.github/workflows/pages.yml) publishes it.
+[Pages workflow](../.github/workflows/pages.yml) publishes it. `_site/_headers`
+carries the server's Content-Security-Policy, enforced, for hosts that read
+that file (Cloudflare Pages, Netlify); GitHub Pages ignores it. Build with the
+same `CLUB_ASSET_ORIGIN` as the demo uses.
 
 ## Scaling
 
