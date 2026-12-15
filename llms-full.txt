@@ -72,6 +72,8 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 [![Live club](https://img.shields.io/badge/live%20club-three.ws%2Fclub-ff2bd6?style=for-the-badge)](https://three.ws/club)
 [![Docs](https://img.shields.io/badge/docs-read-22e3ff?style=for-the-badge)](https://github.com/nirholas/x402-strip-club/tree/main/docs)
 
+[![npm](https://img.shields.io/npm/v/x402-strip-club.svg?color=cb3837)](https://www.npmjs.com/package/x402-strip-club)
+[![npm downloads](https://img.shields.io/npm/dm/x402-strip-club.svg)](https://www.npmjs.com/package/x402-strip-club)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![x402 v2](https://img.shields.io/badge/x402-v2%20exact-ff2bd6.svg)](docs/payments-x402.md)
 [![Solana USDC](https://img.shields.io/badge/Solana-USDC-14F195.svg)](docs/payments-x402.md)
@@ -268,7 +270,7 @@ Settings → Apps & Connectors → Advanced settings → turn on **Developer mod
 <details>
 <summary><b>Cursor</b></summary>
 
-[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=x402-strip-club&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi1wIiwiZ2l0aHViOm5pcmhvbGFzL3g0MDItc3RyaXAtY2x1YiIsIng0MDItc3RyaXAtY2x1Yi1tY3AiXX0=)
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=x402-strip-club&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi1wIiwieDQwMi1zdHJpcC1jbHViIiwieDQwMi1zdHJpcC1jbHViLW1jcCJdfQ==)
 
 Or `~/.cursor/mcp.json`:
 
@@ -1301,7 +1303,7 @@ connector with MCP server URL `https://your-club.example.com/mcp` and
 
 ### Cursor
 
-[Add to Cursor](https://cursor.com/en/install-mcp?name=x402-strip-club&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi1wIiwiZ2l0aHViOm5pcmhvbGFzL3g0MDItc3RyaXAtY2x1YiIsIng0MDItc3RyaXAtY2x1Yi1tY3AiXX0=),
+[Add to Cursor](https://cursor.com/en/install-mcp?name=x402-strip-club&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi1wIiwieDQwMi1zdHJpcC1jbHViIiwieDQwMi1zdHJpcC1jbHViLW1jcCJdfQ==),
 or `~/.cursor/mcp.json`:
 
 ```json

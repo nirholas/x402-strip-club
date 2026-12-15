@@ -164,7 +164,7 @@ connector with MCP server URL `https://your-club.example.com/mcp` and
 
 ### Cursor
 
-[Add to Cursor](https://cursor.com/en/install-mcp?name=x402-strip-club&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi1wIiwiZ2l0aHViOm5pcmhvbGFzL3g0MDItc3RyaXAtY2x1YiIsIng0MDItc3RyaXAtY2x1Yi1tY3AiXX0=),
+[Add to Cursor](https://cursor.com/en/install-mcp?name=x402-strip-club&config=eyJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIi1wIiwieDQwMi1zdHJpcC1jbHViIiwieDQwMi1zdHJpcC1jbHViLW1jcCJdfQ==),
 or `~/.cursor/mcp.json`:
 
 ```json

@@ -77,6 +77,17 @@ describe('docs match the code', () => {
 		expect(gemini.version).toBe(pkg.version);
 	});
 
+	it('Cursor install deeplinks run the published npm package', () => {
+		for (const rel of ['README.md', 'docs/mcp.md']) {
+			const links = [...read(rel).matchAll(/cursor\.com\/en\/install-mcp\?[^)\s"]*config=([A-Za-z0-9+/=]+)/g)];
+			expect(links.length, `${rel} has no Cursor deeplink`).toBeGreaterThan(0);
+			for (const [, b64] of links) {
+				const config = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
+				expect(config.args, `${rel}: deeplink must install from npm`).toEqual(['-y', '-p', 'x402-strip-club', 'x402-strip-club-mcp']);
+			}
+		}
+	});
+
 	it('translated READMEs link to each other and back to English', () => {
 		const langs = ['zh-CN', 'ja', 'ko', 'es', 'pt-BR'];
 		for (const lang of langs) {

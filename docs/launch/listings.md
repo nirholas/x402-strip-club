@@ -1,18 +1,18 @@
 # Directories and listings
 
 Prepared entries. Each needs the owner's account; nothing has been submitted.
-Wait for the npm package where a step says so: most MCP directories install
-from npm.
+The npm package is live (`x402-strip-club` 1.0.1, 2026-12-15), so every step
+below can go ahead.
 
 ## Official MCP Registry
 
-Needs: the npm package published (the registry checks that `package.json`
-`mcpName` equals `server.json` `name`, `io.github.nirholas/x402-strip-club`), and
-a GitHub login as `nirholas`. [server.json](../../server.json) is ready (schema
+Needs: a GitHub login as `nirholas` (the npm package is published, and the
+registry checks that its `mcpName` equals `server.json` `name`,
+`io.github.nirholas/x402-strip-club`). [server.json](../../server.json) is ready (schema
 2025-12-11).
 
 ```sh
-npm publish                          # first, from a clean checkout of main
+# from a clean checkout of main, at the published version
 # install mcp-publisher: https://github.com/modelcontextprotocol/registry/releases
 mcp-publisher login github
 mcp-publisher publish                # reads ./server.json
