@@ -10,7 +10,7 @@ files byte-for-byte.
 Because no external sample material was used, three.ws holds full
 copyright on these loops and dedicates them to the public domain
 under **Creative Commons CC0 1.0 Universal**
-(https://creativecommons.org/publicdomain/zero/1.0/). You can use them
+(<https://creativecommons.org/publicdomain/zero/1.0/>). You can use them
 for any purpose, with or without attribution.
 
 | File                 | Source                                                        | License | Length                | Notes                                                                 |

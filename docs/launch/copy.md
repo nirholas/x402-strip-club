@@ -66,11 +66,15 @@ Developer tools · Payments · Web3 · Games · AI agents
 
 ## Links
 
+<!-- Plain URLs on purpose: this list is pasted as text. -->
+<!-- markdownlint-disable MD034 -->
 - Live club: https://three.ws/club
 - Source: https://github.com/nirholas/x402-strip-club
 - Docs: https://github.com/nirholas/x402-strip-club/tree/main/docs
 - MCP guide: https://github.com/nirholas/x402-strip-club/blob/main/docs/mcp.md
 - License: Apache-2.0
+
+<!-- markdownlint-enable MD034 -->
 
 ## Images
 

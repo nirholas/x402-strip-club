@@ -28,7 +28,7 @@ npm run dev
 
 You will see something like:
 
-```
+```text
   VITE ready in 900 ms
   ➜  Local:   http://localhost:5173/
 ```

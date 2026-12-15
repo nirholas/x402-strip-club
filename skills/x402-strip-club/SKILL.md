@@ -57,4 +57,4 @@ node examples/tip-agent.mjs --url $BASE --keypair ./agent.json --dancer 1 --danc
 - Routines: `hiphop`, `rumba`, `silly`, `thriller`, `capoeira`, `offabean`, `twerk` (pole), `spin`, `climb`, `combo` (multi-step).
 - Error codes on a refused payment: `wrong_network`, `wrong_asset`, `wrong_recipient`, `wrong_amount`, `disallowed_instruction`, `bad_signature`, `fee_payer_misuse`, `replayed`, `insufficient_funds`, `simulation_failed`, `settlement_timeout`, `payment_in_progress` (429), `compute_budget_exceeded`.
 - Discovery on any club: `/.well-known/x402`, `/openapi.json`, `/llms.txt`, `/.well-known/mcp/server-card.json`.
-- Docs: https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md
+- Docs: <https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md>

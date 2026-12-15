@@ -11,7 +11,7 @@ geometry / sampled radiance functions:
 Because nothing in either file traces back to a third-party asset, three.ws
 holds full copyright and dedicates them to the public domain under
 **Creative Commons CC0 1.0 Universal**
-(https://creativecommons.org/publicdomain/zero/1.0/). Use, modify, and
+(<https://creativecommons.org/publicdomain/zero/1.0/>). Use, modify, and
 redistribute freely; attribution is appreciated but not required.
 
 | File             | Source                                                             | License | Notes                                                                                                                                                                                                    |

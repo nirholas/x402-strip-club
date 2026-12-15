@@ -253,6 +253,7 @@ Settings → Developer → Edit Config (`claude_desktop_config.json`):
   }
 }
 ```
+
 </details>
 
 <details>
@@ -355,6 +356,7 @@ curl https://api.x.ai/v1/responses \
     "tools": [{ "type": "mcp", "server_label": "x402_strip_club", "server_url": "https://your-club.example.com/mcp" }]
   }'
 ```
+
 </details>
 
 <details>
@@ -374,6 +376,7 @@ curl https://api.openai.com/v1/responses \
     }]
   }'
 ```
+
 </details>
 
 <details>
@@ -386,6 +389,7 @@ curl https://api.openai.com/v1/responses \
 - x402 discovery: `/.well-known/x402`; OpenAPI 3.1 with `x-402` payment info: `/openapi.json`
 - Language models: `/llms.txt`, `/llms-full.txt`
 - MCP Registry metadata: [server.json](server.json) (`io.github.nirholas/x402-strip-club`)
+
 </details>
 
 Per-client details, troubleshooting and the safety model: [docs/mcp.md](docs/mcp.md) and [docs/agents.md](docs/agents.md).
@@ -615,7 +619,7 @@ Prices are USDC amounts with up to 6 decimals. On the wire they are integer
 
 ## The flow
 
-```
+```text
 browser / agent                club server                      Solana
       │  GET /api/x402/dance-tip     │                              │
       │─────────────────────────────▶│                              │
@@ -772,8 +776,6 @@ The tip is written to the store and broadcast to everyone in the room.
 
 ## Error codes
 
-| Code | Meaning |
-|---|---|
 | Code | Status | Meaning |
 |---|---|---|
 | `payment_required` | 402 | No payment was sent |
@@ -1642,7 +1644,7 @@ to your AI assistant, not the club server. Details in [MCP server](mcp.md).
 
 <!-- description: How x402 Strip Club fits together: the three.js client, the checkout, the Node server, the x402 payment pipeline, stores and the live room. -->
 
-```
+```text
                  ┌──────────────────────────── browser ─────────────────────────────┐
                  │ index.html → src/main.js                                          │
                  │   config.js      GET /api/club/config, asset URLs                 │
@@ -1835,7 +1837,7 @@ public URL.
 
 Caddy, which also gets the HTTPS certificate for you ([deploy/Caddyfile](../deploy/Caddyfile)):
 
-```
+```text
 club.example.com {
 	reverse_proxy 127.0.0.1:8787 {
 		flush_interval -1
@@ -2071,7 +2073,7 @@ npm run dev
 
 You will see something like:
 
-```
+```text
   VITE ready in 900 ms
   ➜  Local:   http://localhost:5173/
 ```
@@ -2495,7 +2497,7 @@ the `club-db` volume.
 Install [Caddy](https://caddyserver.com/docs/install) on the host and use
 [deploy/Caddyfile](../../deploy/Caddyfile):
 
-```
+```text
 club.example.com {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8787 {
@@ -2758,5 +2760,5 @@ node examples/tip-agent.mjs --url $BASE --keypair ./agent.json --dancer 1 --danc
 - Routines: `hiphop`, `rumba`, `silly`, `thriller`, `capoeira`, `offabean`, `twerk` (pole), `spin`, `climb`, `combo` (multi-step).
 - Error codes on a refused payment: `wrong_network`, `wrong_asset`, `wrong_recipient`, `wrong_amount`, `disallowed_instruction`, `bad_signature`, `fee_payer_misuse`, `replayed`, `insufficient_funds`, `simulation_failed`, `settlement_timeout`, `payment_in_progress` (429), `compute_budget_exceeded`.
 - Discovery on any club: `/.well-known/x402`, `/openapi.json`, `/llms.txt`, `/.well-known/mcp/server-card.json`.
-- Docs: https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md
+- Docs: <https://github.com/nirholas/x402-strip-club/blob/main/docs/agents.md>
 

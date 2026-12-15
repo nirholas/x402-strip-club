@@ -69,7 +69,7 @@ the `club-db` volume.
 Install [Caddy](https://caddyserver.com/docs/install) on the host and use
 [deploy/Caddyfile](../../deploy/Caddyfile):
 
-```
+```text
 club.example.com {
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8787 {

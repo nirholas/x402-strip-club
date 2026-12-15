@@ -53,7 +53,7 @@ public URL.
 
 Caddy, which also gets the HTTPS certificate for you ([deploy/Caddyfile](../deploy/Caddyfile)):
 
-```
+```text
 club.example.com {
 	reverse_proxy 127.0.0.1:8787 {
 		flush_interval -1

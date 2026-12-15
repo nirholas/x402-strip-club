@@ -17,7 +17,7 @@ code comments non-explicit: no nudity, no sexual language.
 
 ## Layout
 
-```
+```text
 shared/          isomorphic modules (no node:, no DOM): styles (routines), networks, money, door
 server/          Node server
   index.mjs      entry (bin x402-strip-club): env → config → store → listen
@@ -54,7 +54,7 @@ npm start                # server on :8787
 npm test                 # vitest (unit + server + client + discovery)
 npx vitest run tests/discovery    # one suite
 npm run test:e2e         # Playwright (needs browsers); E2E_SLOW=5 on a loaded machine
-npm run check            # syntax, shared/ isomorphism, Markdown links, CHANGELOG entry
+npm run check            # syntax, shared/ isomorphism, Markdown links + spelling + lint, CHANGELOG entry
 npm run build:site       # _site/ (landing page + docs + demo + discovery files)
 npm run build:llms       # regenerate llms-full.txt after editing docs
 node bin/mcp.mjs --url http://localhost:8787   # stdio MCP server
@@ -92,7 +92,7 @@ docs, run `npm run build:llms` so `llms-full.txt` stays in sync.
   drive the arms, `src/animation-arm-relax.js` swings them down. Keep that guard
   and keep the coverage checks in `src/canonical-clip-gate.js` intact when touching animation code.
 - **Assets that load at runtime** (avatars, clips) come from
-  `CLUB_ASSET_ORIGIN` (default https://three.ws) and are not redistributed.
+  `CLUB_ASSET_ORIGIN` (default <https://three.ws>) and are not redistributed.
 - **Dancers** are `1` Nyx, `2` Ari, `3` Sable. Do not reintroduce older names.
 - **Paths.** The client must work under any sub-path (`base: './'`); build
   runtime URLs through `src/config.js`, never root-absolute.

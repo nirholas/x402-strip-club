@@ -5,6 +5,9 @@
 //   2. shared/ stays isomorphic: no node: imports, no DOM globals
 //   3. relative links in Markdown files point at files that exist
 //   4. package.json version has a CHANGELOG entry
+//   5. spelling of the English Markdown (cspell, cspell.json; the translated
+//      READMEs are skipped) and Markdown style (markdownlint-cli2,
+//      .markdownlint-cli2.jsonc). Both are devDependencies.
 //
 //   npm run check
 
@@ -64,9 +67,26 @@ if (!changelog.includes(`## ${pkg.version}`) && !changelog.includes(`## [${pkg.v
 	problems.push(`CHANGELOG.md has no entry for ${pkg.version}`);
 }
 
+// 5. Spelling and Markdown style.
+for (const [name, args, hint] of [
+	['cspell', ['--no-progress', '--no-summary', '--no-color'], 'fix the typo, or add a real word to .cspell/project-words.txt'],
+	['markdownlint-cli2', [], 'fix the Markdown, or tune a rule in .markdownlint-cli2.jsonc'],
+]) {
+	const bin = join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? `${name}.cmd` : name);
+	if (!existsSync(bin)) {
+		problems.push(`${name} is not installed: run npm install`);
+		continue;
+	}
+	const r = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32' });
+	if (r.status !== 0) {
+		const out = `${r.stdout || ''}${r.stderr || ''}`.split('\n').filter((l) => /:\d+/.test(l)).slice(0, 40).join('\n');
+		problems.push(`${name} (${hint}):\n${out || (r.error?.message ?? `exit ${r.status}`)}`);
+	}
+}
+
 if (problems.length) {
 	console.error(problems.map((p) => '✗ ' + p).join('\n'));
 	console.error(`\n${problems.length} problem(s)`);
 	process.exit(1);
 }
-console.log(`✓ ${modules.length} modules parse, shared/ is isomorphic, Markdown links resolve, CHANGELOG has ${pkg.version}`);
+console.log(`✓ ${modules.length} modules parse, shared/ is isomorphic, Markdown links resolve and pass cspell + markdownlint, CHANGELOG has ${pkg.version}`);

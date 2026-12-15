@@ -192,6 +192,7 @@ Settings → Developer → Edit Config (`claude_desktop_config.json`):
   }
 }
 ```
+
 </details>
 
 <details>
@@ -294,6 +295,7 @@ curl https://api.x.ai/v1/responses \
     "tools": [{ "type": "mcp", "server_label": "x402_strip_club", "server_url": "https://your-club.example.com/mcp" }]
   }'
 ```
+
 </details>
 
 <details>
@@ -313,6 +315,7 @@ curl https://api.openai.com/v1/responses \
     }]
   }'
 ```
+
 </details>
 
 <details>
@@ -325,6 +328,7 @@ curl https://api.openai.com/v1/responses \
 - x402 discovery: `/.well-known/x402`; OpenAPI 3.1 with `x-402` payment info: `/openapi.json`
 - Language models: `/llms.txt`, `/llms-full.txt`
 - MCP Registry metadata: [server.json](server.json) (`io.github.nirholas/x402-strip-club`)
+
 </details>
 
 Per-client details, troubleshooting and the safety model: [docs/mcp.md](docs/mcp.md) and [docs/agents.md](docs/agents.md).

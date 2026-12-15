@@ -21,7 +21,7 @@ Prices are USDC amounts with up to 6 decimals. On the wire they are integer
 
 ## The flow
 
-```
+```text
 browser / agent                club server                      Solana
       │  GET /api/x402/dance-tip     │                              │
       │─────────────────────────────▶│                              │
@@ -178,8 +178,6 @@ The tip is written to the store and broadcast to everyone in the room.
 
 ## Error codes
 
-| Code | Meaning |
-|---|---|
 | Code | Status | Meaning |
 |---|---|---|
 | `payment_required` | 402 | No payment was sent |

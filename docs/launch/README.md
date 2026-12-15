@@ -17,7 +17,7 @@ not rendered on the website.
 - [x] npm package published: `x402-strip-club` 1.0.0 on 2026-12-15, 1.0.1 adds
       `npx -y x402-strip-club mcp` (the form the MCP Registry entry runs).
 - [ ] A public club with `/mcp` reachable over HTTPS (for the claude.ai and ChatGPT
-      connector instructions). https://three.ws serves the club's paid routes, but
+      connector instructions). <https://three.ws> serves the club's paid routes, but
       `https://three.ws/mcp` is a different MCP server (checked 2026-12-14), so a
       hosted club is needed before telling people to add a remote connector.
 - [ ] Static demo hosted (GitHub Pages is blocked while Actions billing is locked).
