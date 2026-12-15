@@ -848,6 +848,10 @@ Every `/api/*` route sends `Access-Control-Allow-Origin: *` and exposes the
 `PAYMENT-REQUIRED`, `PAYMENT-RESPONSE` and `X-PAYMENT-RESPONSE` headers, so you
 can call the club from any origin.
 
+The examples below use `localhost:8787` (`npm start`); put your club's URL
+instead. `tests/docs/curl-examples.test.js` runs every one of them against a
+demo club and an x402 club.
+
 ## Paid routes
 
 Paid routes follow the x402 flow described in [payments-x402.md](payments-x402.md).
@@ -861,6 +865,14 @@ Books one routine.
 |---|---|
 | `dancer` | `1`, `2` or `3` |
 | `dance` | `hiphop`, `rumba`, `silly`, `thriller`, `capoeira`, `offabean`, `twerk`, `spin`, `climb`, `combo` |
+
+```sh
+curl -si "localhost:8787/api/x402/dance-tip?dancer=1&dance=spin"   # x402 mode: 402 + PAYMENT-REQUIRED (the price); demo mode: 200 ticket
+curl -s -H "PAYMENT-SIGNATURE: $PAYMENT" "localhost:8787/api/x402/dance-tip?dancer=1&dance=spin"   # 200 ticket
+```
+
+`$PAYMENT` is the base64 `PaymentPayload` described in
+[payments-x402.md](payments-x402.md); `examples/tip-agent.mjs` builds it.
 
 Response, a ticket:
 
@@ -892,6 +904,10 @@ and `demo: true` marks simulated tips.
 ### `GET /api/x402/club-cover`
 
 Pays the cover and returns a door pass.
+
+```sh
+curl -si localhost:8787/api/x402/club-cover   # x402 mode: 402 + PAYMENT-REQUIRED; demo mode: 200 door pass
+```
 
 ```json
 {
@@ -955,11 +971,20 @@ needs (`getLatestBlockhash`, `getBalance`, `getTokenAccountBalance`,
 calls are accepted. Other methods get JSON-RPC error `-32601`; an unreachable
 upstream RPC answers `502`.
 
+```sh
+curl -s localhost:8787/api/solana-rpc -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"getLatestBlockhash"}'
+```
+
 ## The room
 
 ### `GET /api/club/config`
 
 What the browser needs to render prices and take payments:
+
+```sh
+curl -s localhost:8787/api/club/config
+```
 
 ```json
 {
@@ -984,6 +1009,10 @@ What the browser needs to render prices and take payments:
 
 Recent tips, newest first. Query: `limit` (1 to 100, default 20), `dancer`.
 
+```sh
+curl -s "localhost:8787/api/club/tips?limit=5&dancer=2"
+```
+
 ```json
 { "tips": [{ "ticket_id": "…", "dancer": "2", "dance": "rumba", "label": "Rumba", "clip": "rumba",
             "payer": "…", "agent": false, "amount_atomics": "1000", "asset": "<USDC mint>",
@@ -1001,6 +1030,10 @@ response shape; this server does not tell agents from humans, so they are always
 
 Server-Sent Events. Events:
 
+```sh
+curl -sN localhost:8787/api/club/tips/stream
+```
+
 | Event | Data |
 |---|---|
 | `hello` | `{ "ts": 1765737729000 }` on connect |
@@ -1017,6 +1050,10 @@ Browsers reconnect automatically.
 Query: `window` = `hour`, `day`, `week` or `all` (default `all`). One row per
 dancer, highest total first.
 
+```sh
+curl -s "localhost:8787/api/club/leaderboard?window=day"
+```
+
 ```json
 { "window": "day", "rows": [{ "dancer": "2", "display_name": "Ari", "total_atomics": "5000", "tip_count": 5, "agent_tip_count": 0, "unpaid_atomics": "0" }] }
 ```
@@ -1026,6 +1063,10 @@ dancer, highest total first.
 Body: `{ "session": "<random id per tab>" }`. Returns `{ "count": 12, "counted": true }`.
 Tabs send this every 15 seconds; a tab that stops is dropped after 30 seconds.
 `counted: false` means the per-address or global cap was reached.
+
+```sh
+curl -s localhost:8787/api/club/presence -H 'content-type: application/json' -d '{"session":"tab-4f9c2a1b"}'
+```
 
 ## Discovery and operations
 
@@ -1037,6 +1078,14 @@ Tabs send this every 15 seconds; a tab that stops is dropped after 30 seconds.
 | `GET /llms.txt` | A plain-text guide for language models |
 | `GET /metrics` | Prometheus metrics: tips, settled and failed payments by reason, landed-but-uncollected payments, SSE clients, viewers, requests by route and status. Needs `Authorization: Bearer <CLUB_METRICS_TOKEN>` when that is set |
 
+```sh
+curl -s localhost:8787/api/health
+curl -s localhost:8787/.well-known/x402
+curl -s localhost:8787/openapi.json
+curl -s localhost:8787/llms.txt
+curl -s -H "Authorization: Bearer $CLUB_METRICS_TOKEN" localhost:8787/metrics
+```
+
 ## Admin
 
 Enabled when `CLUB_ADMIN_TOKEN` is set. Send `Authorization: Bearer <token>`.
@@ -1046,6 +1095,15 @@ Enabled when `CLUB_ADMIN_TOKEN` is set. Send `Authorization: Bearer <token>`.
 | `GET /api/admin/bans` | List bans |
 | `POST /api/admin/bans` | Body `{ "wallet": "…", "reason": "…" }`. Bans a wallet at the door |
 | `DELETE /api/admin/bans?wallet=…` | Lifts a ban |
+
+```sh
+curl -s -H "Authorization: Bearer $CLUB_ADMIN_TOKEN" localhost:8787/api/admin/bans
+curl -s -H "Authorization: Bearer $CLUB_ADMIN_TOKEN" -H 'content-type: application/json' \
+  -d '{"wallet":"<address>","reason":"spam"}' localhost:8787/api/admin/bans
+curl -s -X DELETE -H "Authorization: Bearer $CLUB_ADMIN_TOKEN" "localhost:8787/api/admin/bans?wallet=<address>"
+```
+
+Without `CLUB_ADMIN_TOKEN` the routes answer `404`; a wrong token gets `401`.
 
 ## Rate limits
 

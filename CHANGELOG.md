@@ -138,6 +138,10 @@ subcommand and the npm install commands.
 - `tests/docs/drift.test.js` fails when an env var, API route or MCP tool is
   undocumented, when `llms-full.txt` is stale, or when `package.json`,
   `server.json` and the plugin manifests disagree on name or version.
+- `docs/api.md` shows a curl example for every route, and
+  `tests/docs/curl-examples.test.js` runs every curl command in the docs that
+  targets the club against a demo club and an x402 club (with a real signed
+  payment for `$PAYMENT`).
 - Website: links to the live club, better per-page meta descriptions
   (`<!-- description: … -->` in a doc overrides the first paragraph).
 - Translated READMEs (简体中文, 日本語, 한국어, Español, Português) and a launch kit
