@@ -11,8 +11,10 @@ describe('club.js escapes dynamic HTML', () => {
 	it('escapes the tip feed row (payer, dancer, routine, time, amount)', () => {
 		const start = src.indexOf('function renderTipRow');
 		const body = src.slice(start, src.indexOf('\n}\n', start));
+		for (const v of ['who', 'time']) expect(body, v).toContain(`\${escapeText(${v})}`);
+		// Dancer and routine go through the translated sentence, escaped as a whole.
+		expect(body).toContain("${escapeText(t('feed.tipped', { dancer: dancerName, dance: safeLabel }))}");
 		for (const v of ['who', 'dancerName', 'safeLabel', 'time']) {
-			expect(body, v).toContain(`\${escapeText(${v})}`);
 			expect(body, v).not.toMatch(new RegExp(`\\$\\{${v}\\}`));
 		}
 	});

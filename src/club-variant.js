@@ -27,6 +27,7 @@
 
 const NEON_ALLEY = {
 	name: 'Alley',
+	i18n: 'venue.alley',
 	url: '/club/venue/alleyway.glb',
 	cover: true,
 	door: true,
@@ -41,6 +42,7 @@ const NEON_ALLEY = {
 };
 const GALLERY = {
 	name: 'Gallery',
+	i18n: 'venue.gallery',
 	url: '/club/venue/tour.glb',
 	cover: false,
 	door: false,
@@ -55,7 +57,7 @@ const GALLERY = {
 };
 // The procedural club room (scripts/build-club-venue.mjs, CC0), mounted as the
 // last step of the walk-in so the journey ends in a venue this project owns outright.
-const CLUB_FLOOR = { name: 'Club floor', url: '/club/venue/club-venue.glb', cover: false, door: false };
+const CLUB_FLOOR = { name: 'Club floor', i18n: 'venue.club_floor', url: '/club/venue/club-venue.glb', cover: false, door: false };
 
 export const DEFAULT_CLUB_VARIANT = 'club';
 

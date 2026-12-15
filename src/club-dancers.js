@@ -12,6 +12,7 @@
 // rig if one does not.
 
 import { getConfig } from './config.js';
+import { t } from './i18n/index.js';
 
 export const DANCER_LOOKS = Object.freeze([
 	Object.freeze({ id: '1', name: 'Nyx', bio: 'Neon pink. Fast, precise, all sharp angles.', palette: 'pink', avatar: '/avatars/default.glb' }),
@@ -25,5 +26,6 @@ export function dancerMeta() {
 	return DANCER_LOOKS.map((look) => ({
 		...look,
 		name: dancers.find((d) => d.id === look.id)?.name || look.name,
+		bio: t(`dancer.bio.${look.id}`) === `dancer.bio.${look.id}` ? look.bio : t(`dancer.bio.${look.id}`),
 	}));
 }

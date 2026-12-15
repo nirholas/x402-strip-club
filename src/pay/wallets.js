@@ -8,6 +8,7 @@
 //     signTransaction(bytes, chain) → signed serialized bytes }
 
 import { getWallets } from '@wallet-standard/app';
+import { t } from '../i18n/index.js';
 
 const SIGN_TX = 'solana:signTransaction';
 const CONNECT = 'standard:connect';
@@ -46,7 +47,7 @@ function standardAdapter(wallet) {
 				// cluster; a devnet club would get a mainnet signature that fails.
 				if (!account.chains.includes(chain)) {
 					const where = chain === 'solana:devnet' ? 'Solana devnet' : 'Solana mainnet';
-					throw Object.assign(new Error(`${wallet.name} is not on ${where}. Switch its network to ${where}, then try again.`), { code: 'wrong_network', custom: true });
+					throw Object.assign(new Error(t('pay.wrong_chain', { wallet: wallet.name, network: where })), { code: 'wrong_network', custom: true });
 				}
 				input.chain = chain;
 			}

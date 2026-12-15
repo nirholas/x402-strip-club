@@ -29,6 +29,7 @@
 // that simply can't do WebGL — it shows a friendly, on-brand fallback instead.
 
 import { WebGLRenderer } from 'three';
+import { t } from './i18n/index.js';
 
 let _cached;
 
@@ -155,26 +156,8 @@ function dismissLoaders(dismiss) {
 	}
 }
 
-// The panel's own copy. Each line is annotated with its key in the `common`
-// section of public/locales/en.json, which every page loads, so the site's
-// translation runtime (src/i18n.js watches for injected `data-i18n` nodes) puts
-// it in the visitor's language. Where no runtime is on the page (the <agent-3d>
-// embed, a standalone demo) the English below is what shows. Copy a caller
-// passes in is the caller's to translate and carries no key, or the runtime
-// would replace it with the generic line. tests/webgl-support.test.js fails if
-// this English and the catalog drift apart.
-// i18n-exempt: the English source of the two keys above, translated on the page through data-i18n
-const OWN_COPY = {
-	title: {
-		attr: ' data-i18n="common.webgl_unavailable_title"',
-		english: '3D preview unavailable',
-	},
-	hint: {
-		attr: ' data-i18n="common.webgl_unavailable_hint"',
-		english:
-			"This browser or device couldn't start a 3D (WebGL) view. Try reloading, or open the club on a device with hardware graphics enabled.",
-	},
-};
+// The panel's own copy comes from the UI string table (src/i18n/, keys
+// webgl.title and webgl.hint); copy a caller passes in is the caller's to translate.
 
 // Mount a designed, dependency-free "3D unavailable" panel for `target`: an
 // element to mount into, or a canvas whose place the panel takes. Idempotent: it
@@ -219,11 +202,11 @@ export function mountWebglFallback(target, { title, hint } = {}) {
 		panel.style.cssText = declarations.concat(takenBox || []).join(';');
 		panel.innerHTML = `
 			<div aria-hidden="true" style="font-size:var(--text-xl,26px);line-height:1;color:var(--on-scrim-dim,rgba(255,255,255,.64))">◆</div>
-			<div${title ? '' : OWN_COPY.title.attr} style="font-size:var(--text-ui,14px);font-weight:var(--weight-semibold,600);color:var(--on-scrim-bright,#fff)">${
-				title || OWN_COPY.title.english
+			<div style="font-size:var(--text-ui,14px);font-weight:var(--weight-semibold,600);color:var(--on-scrim-bright,#fff)">${
+				title || t('webgl.title')
 			}</div>
-			<div${hint ? '' : OWN_COPY.hint.attr} style="font-size:var(--text-sm,12px);line-height:var(--leading-normal,1.6);max-width:340px;color:var(--on-scrim-dim,rgba(255,255,255,.64))">${
-				hint || OWN_COPY.hint.english
+			<div style="font-size:var(--text-sm,12px);line-height:var(--leading-normal,1.6);max-width:340px;color:var(--on-scrim-dim,rgba(255,255,255,.64))">${
+				hint || t('webgl.hint')
 			}</div>`;
 		// Beside the canvas, not at the end of its parent: the panel keeps the
 		// canvas's place in the stacking order, under the page's own overlays.

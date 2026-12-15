@@ -21,6 +21,7 @@
 import { NETWORKS, networkByName, USDC_DECIMALS } from '../shared/networks.js';
 import { STYLES, DANCER_IDS } from '../shared/styles.js';
 import { fromAtomics } from '../shared/money.js';
+import { formatDecimal, t } from './i18n/index.js';
 
 export const DEFAULT_CLUB_NAME = 'x402 Strip Club';
 export const DEFAULT_ASSET_ORIGIN = 'https://three.ws';
@@ -209,7 +210,7 @@ export async function loadClubConfig({ fetchImpl = globalThis.fetch, timeoutMs =
 /** '$0.001' for a price kind ('tip' | 'cover') of the active config. */
 export function priceLabel(kind) {
 	const cfg = getConfig();
-	return '$' + fromAtomics(cfg.prices[kind] ?? '0', cfg.decimals);
+	return '$' + formatDecimal(fromAtomics(cfg.prices[kind] ?? '0', cfg.decimals));
 }
 
 /** True when the configured cover is free. */
@@ -220,7 +221,7 @@ export function coverIsFree() {
 /** Display name of a dancer slot ('1'..'3'). */
 export function dancerName(id) {
 	const d = getConfig().dancers.find((x) => x.id === String(id));
-	return d?.name || `Dancer ${id}`;
+	return d?.name || t('dancer.generic', { id });
 }
 
 /** Block-explorer link for a transaction on the active network. */

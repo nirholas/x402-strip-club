@@ -3,6 +3,7 @@
 
 import { fromAtomics } from '../../shared/money.js';
 import { networkByName } from '../../shared/networks.js';
+import { formatDecimal, t } from '../i18n/index.js';
 
 /** base64(JSON) with UTF-8 safety, as x402 v2 headers carry it. */
 export function encodeHeader(obj) {
@@ -66,7 +67,7 @@ export function pickAccept(pr, caip2) {
 /** '0.001 USDC' for an accept. */
 export function acceptPrice(accept) {
 	const decimals = Number(accept?.extra?.decimals ?? 6);
-	return `${fromAtomics(accept?.amount ?? '0', decimals)} ${accept?.extra?.name || 'USDC'}`;
+	return `${formatDecimal(fromAtomics(accept?.amount ?? '0', decimals))} ${accept?.extra?.name || 'USDC'}`;
 }
 
 /** Human network label for a CAIP-2 id. */
@@ -91,21 +92,15 @@ export function payError(code, message, extra = {}) {
 	return Object.assign(new Error(message), { code, ...extra });
 }
 
-const MESSAGES = {
-	no_wallet: 'No Solana wallet found. Install Phantom, Solflare or Backpack, then try again.',
-	rejected: 'You declined the request in your wallet. Nothing was paid.',
-	insufficient_funds: 'Not enough USDC in this wallet for this payment.',
-	insufficient_sol: 'This wallet needs a little SOL to pay the Solana network fee.',
-	expired: 'The payment took too long and its blockhash expired. Nothing was paid; try again.',
-	settlement_failed: 'The payment could not be settled on Solana. Nothing was charged as a tip; try again.',
-	replayed: 'That payment was already used.',
-	busy: 'A payment is already open. Finish or close it first.',
-	wrong_network: 'Your wallet is not on the network this club uses. Switch it, then try again.',
-	network: 'Could not reach the club server. Check your connection and try again.',
-	server: 'The club server could not process this payment.',
-	unsupported: 'This club does not accept a payment this checkout can make.',
-	cancelled: 'Payment cancelled.',
-};
+// The sentences live in the UI string table (src/i18n/, pay.err.*); getters
+// so each read is in the page's language.
+const ERROR_CODES = [
+	'no_wallet', 'rejected', 'insufficient_funds', 'insufficient_sol', 'expired', 'settlement_failed',
+	'replayed', 'busy', 'wrong_network', 'network', 'server', 'unsupported', 'cancelled',
+];
+const MESSAGES = Object.defineProperties({}, Object.fromEntries(ERROR_CODES.map((code) => [
+	code, { enumerable: true, get: () => t(`pay.err.${code}`) },
+])));
 
 /**
  * Map anything thrown during checkout (wallet errors, server reason codes,

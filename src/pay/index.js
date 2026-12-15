@@ -19,6 +19,8 @@ import {
 } from './core.js';
 import { fromAtomics } from '../../shared/money.js';
 import * as modal from './modal.js';
+import { formatDecimal, t } from '../i18n/index.js';
+import en from '../i18n/en.js';
 import { detectWallets, onWalletsChanged, WALLET_INSTALL_LINKS } from './wallets.js';
 
 export const CHECKOUT_VERSION = '1.0.0';
@@ -70,7 +72,8 @@ export function retryAfterMs(res) {
 	return Math.min(10_000, Math.max(1000, Number.isFinite(s) && s > 0 ? s * 1000 : 2000));
 }
 
-export const PENDING_MESSAGE = 'Your payment was sent but has not confirmed yet. It may still land. Use Check again to look it up: it re-sends the same payment, so you are never charged twice.';
+/** The English text; the checkout shows t('pay.pending'), in the page's language. */
+export const PENDING_MESSAGE = en['pay.pending'];
 
 function readRemembered() {
 	try { return sessionStorage.getItem(WALLET_KEY); } catch { return null; }
@@ -117,7 +120,7 @@ async function assertUsdcBalance({ fetchImpl, rpcProxy, owner, accept }) {
 	if (total < need) {
 		const decimals = Number(accept?.extra?.decimals ?? 6);
 		throw payError('insufficient_funds',
-			`Not enough USDC: this costs ${fromAtomics(need, decimals)} USDC and the wallet holds ${fromAtomics(total, decimals)} USDC on ${networkLabel(accept.network)}.`,
+			t('pay.not_enough_usdc', { need: formatDecimal(fromAtomics(need, decimals)), have: formatDecimal(fromAtomics(total, decimals)), network: networkLabel(accept.network) }),
 			{ custom: true });
 	}
 }
@@ -176,7 +179,7 @@ export function createCheckout({
 				activeFlow = false;
 				ui.close();
 				if (success) resolve(success);
-				else reject(payError('cancelled', 'Payment cancelled'));
+				else reject(payError('cancelled', t('pay.err.cancelled')));
 			};
 
 			const ui = openCheckout({
@@ -185,9 +188,7 @@ export function createCheckout({
 				action,
 				price: acceptPrice(accept),
 				network: networkLabel(accept.network),
-				feeNote: isSelfPay(accept)
-					? 'You also pay the Solana network fee, a fraction of a cent in SOL.'
-					: 'The club covers the Solana network fee. You only need USDC.',
+				feeNote: t(isSelfPay(accept) ? 'pay.fee_self' : 'pay.fee_sponsored'),
 				onClose: finish,
 			});
 
@@ -212,7 +213,7 @@ export function createCheckout({
 						data = await readBody(res);
 						if (stale()) return;
 						if (res.status !== 429 || data?.error !== 'payment_in_progress' || tries >= IN_PROGRESS_RETRIES) break;
-						ui.progress('settle', 'Another payment from this wallet is still settling. Waiting…');
+						ui.progress('settle', t('pay.waiting_other'));
 						await sleep(retryAfterMs(res));
 						if (stale()) return;
 					}
@@ -230,24 +231,24 @@ export function createCheckout({
 					success = { ok: true, result: data, payment };
 					ui.setClosable(true);
 					const explorerUrl = payment.transaction ? explorerTxUrl(payment.transaction, accept.network) : null;
-					const paidText = payment.transaction ? `Paid ${acceptPrice(accept)}.` : 'Done. Nothing was charged.';
+					const paidText = payment.transaction ? t('pay.paid', { price: acceptPrice(accept) }) : t('pay.nothing_charged');
 					if (autoClose) {
 						finish();
-						showToast(paidText, { doc, ms: 6000, link: explorerUrl ? { href: explorerUrl, text: 'View on Solscan' } : null });
+						showToast(paidText, { doc, ms: 6000, link: explorerUrl ? { href: explorerUrl, text: t('pay.view_solscan_short') } : null });
 					} else {
-						ui.success({ text: payment.transaction ? `${paidText} Settled on ${networkLabel(accept.network)}.` : paidText, explorerUrl });
+						ui.success({ text: payment.transaction ? t('pay.settled_on', { paid: paidText, network: networkLabel(accept.network) }) : paidText, explorerUrl });
 					}
 				} catch (err) {
 					if (stale()) return;
 					ui.setClosable(true);
 					if (isPendingAfterSend(err)) {
 						ui.error({
-							message: PENDING_MESSAGE,
-							retryLabel: 'Check again',
+							message: t('pay.pending'),
+							retryLabel: t('pay.check_again'),
 							onRetry: () => {
 								const next = ++attempt;
 								ui.setClosable(false);
-								ui.progress('settle', 'Checking whether the payment landed…');
+								ui.progress('settle', t('pay.checking'));
 								sendPaid(xPayment, next);
 							},
 						});
@@ -260,31 +261,31 @@ export function createCheckout({
 
 			// "Use another wallet" on error views when there is a choice to make.
 			const switchWallet = () => (detect(win).length > 1
-				? { altLabel: 'Use another wallet', onAlt: () => { forget(); start({ choose: true }); } }
+				? { altLabel: t('pay.other_wallet'), onAlt: () => { forget(); start({ choose: true }); } }
 				: {});
 
 			const execute = async (wallet, run) => {
 				const stale = () => closed || run !== attempt;
 				try {
-					ui.progress('connect', `Connecting ${wallet.name}…`);
+					ui.progress('connect', t('pay.connecting', { wallet: wallet.name }));
 					const buyer = await wallet.connect();
 					if (stale()) return;
 					remember(wallet.id);
 					announceWallet(buyer);
 
-					ui.progress('prepare', 'Checking your USDC and preparing the transfer…');
+					ui.progress('prepare', t('pay.preparing'));
 					await assertUsdcBalance({ fetchImpl, rpcProxy: cfg.rpcProxy, owner: buyer, accept });
 					const prep = await postJson('/api/x402-checkout?action=prepare', { accept, buyer });
 					if (stale()) return;
 
-					ui.progress('sign', `Approve the payment in ${wallet.name}.`);
+					ui.progress('sign', t('pay.approve', { wallet: wallet.name }));
 					const signed = await wallet.signTransaction(base64ToBytes(prep.tx_base64), walletChain(accept.network));
 					// Closed while the wallet was open: the signed transaction was never
 					// sent anywhere, so nothing was paid.
 					if (stale()) return;
 
 					ui.setClosable(false);
-					ui.progress('settle', 'Settling on Solana. This takes a few seconds.');
+					ui.progress('settle', t('pay.settling'));
 					const enc = await postJson('/api/x402-checkout?action=encode', {
 						accept,
 						signed_tx_base64: bytesToBase64(signed),
@@ -335,9 +336,9 @@ export function createCheckout({
 		const url = resolveEndpoint(endpoint);
 		const init = { method, headers: { accept: 'application/json', ...headers } };
 		if (body != null && method !== 'GET' && method !== 'HEAD') init.body = body;
-		const label = action || 'Payment';
+		const label = action || t('pay.default_action');
 
-		if (activeFlow) throw payError('busy', 'A payment is already open. Finish or close it first.');
+		if (activeFlow) throw payError('busy', t('pay.err.busy'));
 		activeFlow = true;
 		let handedOff = false;
 		try {
@@ -365,13 +366,13 @@ export function createCheckout({
 			if (!res.ok) throw serverError(data, res.status);
 			const payment = decodeHeader(res.headers.get('payment-response')) || { success: true, demo: data?.demo === true, free: data?.free === true };
 			if (data?.demo) {
-				showToast(`Demo mode: ${label}. No real money moved.`, { doc });
+				showToast(t('pay.demo_toast', { action: label }), { doc });
 			}
 			return { result: { ok: true, result: data, payment } };
 		}
 
 		const accept = pickAccept(readPaymentRequired(res, data), cfg.caip2);
-		if (!accept) throw payError('unsupported', 'This route asks for a payment this checkout cannot make (no Solana exact USDC option on this club\'s network).');
+		if (!accept) throw payError('unsupported', t('pay.unsupported_route'));
 		return { flow: walletFlow({ url, init, accept, merchant: merchant || cfg.name, action: label, autoConnect, autoClose, cfg }) };
 	}
 

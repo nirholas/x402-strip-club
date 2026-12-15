@@ -1,5 +1,6 @@
 // Entry point of the club page.
 //
+//   0. pick the UI language and translate the static markup (src/i18n/)
 //   1. static demo build only: install the in-browser API (src/static-api/)
 //   2. load the runtime config (GET /api/club/config → window.CLUB_CONFIG)
 //   3. install the checkout (window.X402.pay, src/pay/)
@@ -13,7 +14,8 @@ import './club.css';
 import './mobile.css';
 import { getConfig, loadClubConfig, priceLabel } from './config.js';
 import { installCheckout } from './pay/index.js';
-import { startPresence, startReactions } from './club-presence.js';
+import { showViewerCount, startPresence, startReactions } from './club-presence.js';
+import { initI18n, t } from './i18n/index.js';
 
 // Replaced at build time by vite.config.js (`define`).
 const STATIC_BUILD = typeof __CLUB_STATIC__ !== 'undefined' && __CLUB_STATIC__;
@@ -45,10 +47,8 @@ function applyConfigToPage(cfg) {
 	}
 	const mode = document.getElementById('club-mode-pill');
 	if (mode) {
-		mode.textContent = cfg.payments === 'x402' ? `x402 · Solana${cfg.network === 'devnet' ? ' devnet' : ''}` : 'Demo mode';
-		mode.title = cfg.payments === 'x402'
-			? 'Tips are real USDC payments on Solana, made with the x402 protocol'
-			: 'Demo mode: tips are simulated and free; no real money moves';
+		mode.textContent = cfg.payments === 'x402' ? `x402 · Solana${cfg.network === 'devnet' ? ' devnet' : ''}` : t('mode.demo');
+		mode.title = cfg.payments === 'x402' ? t('mode.x402_title') : t('mode.demo_title');
 	}
 	document.documentElement.dataset.payments = cfg.payments;
 }
@@ -72,6 +72,8 @@ async function startLite(reason) {
 }
 
 async function boot() {
+	// Before anything renders: the scene modules build their UI with t().
+	await initI18n();
 	if (STATIC_BUILD) {
 		const { installStaticApi } = await import('./static-api/index.js');
 		installStaticApi({ version: VERSION });
@@ -79,6 +81,7 @@ async function boot() {
 	const cfg = await loadClubConfig();
 	installCheckout();
 	applyConfigToPage(cfg);
+	showViewerCount(1);
 	startPresence();
 	startReactions();
 
@@ -109,7 +112,7 @@ boot().catch((err) => {
 	if (status) {
 		status.hidden = false;
 		status.dataset.kind = 'error';
-		status.textContent = 'The club failed to start. Reload to try again.';
+		status.textContent = t('boot.failed');
 	}
 });
 

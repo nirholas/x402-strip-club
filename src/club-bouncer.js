@@ -23,6 +23,7 @@ import { Box3, Group, Quaternion, Raycaster, Vector3 } from 'three';
 import { AnimationManager } from './animation-manager.js';
 import { log } from './shared/log.js';
 import { assetUrl } from './config.js';
+import { t } from './i18n/index.js';
 
 export const BOUNCER_AVATAR_URL = assetUrl('/avatars/realistic-male.glb');
 
@@ -55,26 +56,22 @@ const CLIPS_ADMIT = ['nod', 'xbot-agree'];
 const CLIPS_DENY = ['xbot-head-shake'];
 const REACTION_CLIPS = [CLIP_CHECKING, ...CLIPS_ADMIT, ...CLIPS_DENY];
 
+// Keys into the UI string table, read through t() when spoken so the bubble
+// follows the page language.
 const LINES = {
-	notice: "Cover's a penny tonight. Step up to the door.",
-	atDoor: 'One cent, in USDC or $THREE. Wallet out when you are ready.',
-	queue: 'One cent gets you in for the whole night.',
-	leftLine: 'Door stays here. Come back when you are ready.',
-	checking: 'Hold still. Reading your wallet on-chain.',
-	admittedNew: 'First night? You are good. Enjoy yourself.',
-	admittedRegular: 'Good to see you again. Head on in.',
-	admittedVip: 'Back again, boss. Go right through.',
-	denied: 'Not tonight.',
-	bump: 'Easy. The door is right there.',
+	notice: 'bouncer.notice',
+	atDoor: 'bouncer.at_door',
+	queue: 'bouncer.queue',
+	leftLine: 'bouncer.left_line',
+	checking: 'bouncer.checking',
+	admittedNew: 'bouncer.admitted_new',
+	admittedRegular: 'bouncer.admitted_regular',
+	admittedVip: 'bouncer.admitted_vip',
+	denied: 'bouncer.denied',
+	bump: 'bouncer.bump',
 };
 // Tap-to-talk: how the club works, in the order a newcomer needs it.
-const EXPLAINERS = [
-	'Cover is one cent, in USDC or $THREE, paid over x402 on Solana. It settles before the rope drops.',
-	'One cover lasts the night on this device. Reload and you walk straight in.',
-	'Inside there are three poles. A tenth of a cent tips a dancer, and the tip is what starts the routine.',
-	'I read the paying wallet on-chain: the ban list, and how many nights you have been here.',
-	'Regulars get remembered. Come back enough and you walk in as a VIP.',
-];
+const EXPLAINERS = ['bouncer.explain_1', 'bouncer.explain_2', 'bouncer.explain_3', 'bouncer.explain_4', 'bouncer.explain_5'];
 
 const UP = new Vector3(0, 1, 0);
 const DOWN = new Vector3(0, -1, 0);
@@ -306,9 +303,9 @@ export class ClubBouncer {
 		if (interactive && this._state === 'idle') {
 			if (!this._noticed && dist < NOTICE_RANGE) {
 				this._noticed = true;
-				this.say(LINES.notice, 4200);
+				this.say(t(LINES.notice), 4200);
 			}
-			if (nearDoor && !this._wasNearDoor) this.say(LINES.atDoor, 4200);
+			if (nearDoor && !this._wasNearDoor) this.say(t(LINES.atDoor), 4200);
 		}
 		this._wasNearDoor = nearDoor;
 
@@ -360,25 +357,25 @@ export class ClubBouncer {
 			case 'queue':
 				// Re-entering the queue from a failed/cancelled pay lands here too.
 				if (this._state !== 'idle') this._settle();
-				this.say(LINES.queue, 5200);
+				this.say(t(LINES.queue), 5200);
 				break;
 			case 'hidden':
 				this._settle();
-				this.say(LINES.leftLine, 3600);
+				this.say(t(LINES.leftLine), 3600);
 				break;
 			case 'checking':
 				this._state = 'checking';
-				this.say(LINES.checking, 0);
+				this.say(t(LINES.checking), 0);
 				if (this.anim.canPlay(CLIP_CHECKING)) this.anim.crossfadeTo(CLIP_CHECKING, 0.3).catch(() => {});
 				break;
 			case 'admitted':
 				this._state = 'admitted';
-				this.say(tier === 'vip' ? LINES.admittedVip : tier === 'regular' ? LINES.admittedRegular : LINES.admittedNew, 0);
+				this.say(t(tier === 'vip' ? LINES.admittedVip : tier === 'regular' ? LINES.admittedRegular : LINES.admittedNew), 0);
 				this._playFirst(CLIPS_ADMIT);
 				break;
 			case 'denied':
 				this._state = 'denied';
-				this.say(reason ? `${reason} ${LINES.denied}` : LINES.denied, 0);
+				this.say(reason ? `${reason} ${t(LINES.denied)}` : t(LINES.denied), 0);
 				this._playFirst(CLIPS_DENY);
 				break;
 		}
@@ -406,7 +403,7 @@ export class ClubBouncer {
 	/** Tap-to-talk: the next "how the club works" line. */
 	explain() {
 		if (!this.mounted || this._state !== 'idle') return;
-		this.say(EXPLAINERS[this._explainIndex % EXPLAINERS.length], 6200);
+		this.say(t(EXPLAINERS[this._explainIndex % EXPLAINERS.length]), 6200);
 		this._explainIndex++;
 	}
 
@@ -425,7 +422,7 @@ export class ClubBouncer {
 		pos.z = this.group.position.z + dz * k;
 		if (this._state === 'idle' && now - this._lastBump > 6000) {
 			this._lastBump = now;
-			this.say(LINES.bump, 2600);
+			this.say(t(LINES.bump), 2600);
 		}
 		return true;
 	}

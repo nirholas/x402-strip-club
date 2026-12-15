@@ -16,6 +16,7 @@
 import { log } from './shared/log.js';
 import { isExpressEntry } from './shared/club-express.js';
 import { apiUrl, coverIsFree, getConfig, priceLabel } from './config.js';
+import { formatCount, t } from './i18n/index.js';
 
 const COVER_ENDPOINT = apiUrl('/api/x402/club-cover');
 const PASS_KEY = 'club:pass:v1';
@@ -112,7 +113,7 @@ function initDoor(root) {
 
 async function payCover(root, { payBtn, msgEl, tierEl }) {
 	if (!window.X402?.pay) {
-		setMsg(msgEl, 'Wallet widget still loading — try again in a second.', 'warn');
+		setMsg(msgEl, t('door.widget_loading'), 'warn');
 		return;
 	}
 
@@ -120,14 +121,14 @@ async function payCover(root, { payBtn, msgEl, tierEl }) {
 	setState(root, 'paying');
 	payBtn.disabled = true;
 	const originalLabel = payBtn.textContent;
-	payBtn.textContent = 'Open wallet…';
+	payBtn.textContent = t('door.open_wallet');
 
 	try {
 		const out = await window.X402.pay({
 			endpoint: COVER_ENDPOINT,
 			method: 'GET',
 			merchant: getConfig().name,
-			action: 'Cover charge — enter the club',
+			action: t('door.checkout_action'),
 			// Skip the checkout's wallet-picker when one wallet is detected — the
 			// SIWX free-re-entry choice and the install/pick cases still surface.
 			autoConnect: true,
@@ -144,7 +145,7 @@ async function payCover(root, { payBtn, msgEl, tierEl }) {
 		await wait(900);
 
 		if (pass.admitted === false || pass.banned) {
-			const reason = pass.reason || 'Not on the list tonight.';
+			const reason = pass.reason || t('door.denied_reason');
 			setState(root, 'denied', { reason });
 			const reasonEl = root.querySelector('#club-door-reason');
 			if (reasonEl) reasonEl.textContent = reason;
@@ -163,10 +164,10 @@ async function payCover(root, { payBtn, msgEl, tierEl }) {
 		// Cancelled wallet flow returns quietly to the queue; real errors show.
 		if (err?.code === 'cancelled') {
 			setState(root, 'queue');
-			setMsg(msgEl, 'Cover not paid — you stayed in line.', 'info');
+			setMsg(msgEl, t('door.not_paid'), 'info');
 		} else {
 			setState(root, 'queue');
-			setMsg(msgEl, err?.message || 'Cover failed — try again.', 'error');
+			setMsg(msgEl, err?.message || t('door.failed'), 'error');
 			log.warn('[club-gate] cover failed', err);
 		}
 	} finally {
@@ -182,23 +183,15 @@ function applyCoverPrice(root, payBtn) {
 	const copy = root.querySelector('.club-door-copy');
 	const fine = root.querySelector('.club-door-fine');
 	if (coverIsFree()) {
-		if (payBtn) payBtn.textContent = 'Walk in · no cover tonight';
-		if (copy) copy.textContent = 'No cover tonight. Step up and the bouncer waves you through the rope.';
-		if (fine) fine.textContent = 'Tips are still paid per dance inside.';
+		if (payBtn) payBtn.textContent = t('door.free_button');
+		if (copy) copy.textContent = t('door.free_copy');
+		if (fine) fine.textContent = t('door.free_fine');
 		return;
 	}
 	const price = priceLabel('cover');
-	if (payBtn) payBtn.textContent = `Pay cover · ${price} to enter`;
-	if (copy) {
-		copy.textContent = cfg.payments === 'x402'
-			? `There's a cover tonight: ${price} USDC. Pay it from your Solana wallet and the rope drops.`
-			: `There's a cover tonight: ${price} USDC. This club runs in demo mode, so no real money moves.`;
-	}
-	if (fine) {
-		fine.textContent = cfg.payments === 'x402'
-			? 'Settled on-chain via x402 on Solana. One cover gets you in for the night.'
-			: 'Demo mode: the x402 flow is simulated. One cover gets you in for the night.';
-	}
+	if (payBtn) payBtn.textContent = t('door.pay_button', { price });
+	if (copy) copy.textContent = t(cfg.payments === 'x402' ? 'door.copy_x402' : 'door.copy_demo', { price });
+	if (fine) fine.textContent = t(cfg.payments === 'x402' ? 'door.fine_x402' : 'door.fine_demo');
 }
 
 // Drop the velvet rope: fade the overlay out, then remove it so the club
@@ -247,9 +240,9 @@ function setMsg(el, text, kind) {
 
 function welcomeFor(pass) {
 	const v = Number(pass.visits || 0);
-	if (pass.tier === 'vip') return `VIP in the house — ${v} nights and counting. Welcome back.`;
-	if (pass.tier === 'regular') return `Good to see you again — welcome back.`;
-	return `First time? Welcome to the club.`;
+	if (pass.tier === 'vip') return t('door.welcome_vip', { n: formatCount(v) });
+	if (pass.tier === 'regular') return t('door.welcome_regular');
+	return t('door.welcome_new');
 }
 
 // ── Local pass cache (per device, until the pass expires) ─────────────────

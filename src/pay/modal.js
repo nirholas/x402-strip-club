@@ -81,11 +81,14 @@ a.link { color: #7fdcff; }
 }
 `;
 
+import { t } from '../i18n/index.js';
+
+// Labels resolve when the dialog renders, in the page's language.
 const STEPS = [
-	['connect', 'Connect wallet'],
-	['prepare', 'Prepare payment'],
-	['sign', 'Approve in wallet'],
-	['settle', 'Settle on Solana'],
+	['connect', 'pay.step_connect'],
+	['prepare', 'pay.step_prepare'],
+	['sign', 'pay.step_sign'],
+	['settle', 'pay.step_settle'],
 ];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -124,7 +127,7 @@ export function showToast(text, { doc = document, ms = 2600, link = null } = {})
 		a.href = link.href;
 		a.target = '_blank';
 		a.rel = 'noopener noreferrer';
-		a.textContent = ` ${link.text || 'Details'}`;
+		a.textContent = ` ${link.text || t('pay.details')}`;
 		el.append(' ', a);
 	}
 	r.appendChild(el);
@@ -153,12 +156,12 @@ export function openCheckout({ doc = document, merchant, action, price, network,
 					<p class="eyebrow">${esc(merchant)}</p>
 					<h2 id="x402-title">${esc(action)}</h2>
 				</div>
-				<button type="button" class="x" aria-label="Close checkout">&times;</button>
+				<button type="button" class="x" aria-label="${esc(t('pay.close'))}">&times;</button>
 			</div>
 			<dl class="summary">
-				<dt>Price</dt><dd class="price">${esc(price)}</dd>
-				<dt>Network</dt><dd>${esc(network)}</dd>
-				<dt>Protocol</dt><dd>x402</dd>
+				<dt>${esc(t('pay.price'))}</dt><dd class="price">${esc(price)}</dd>
+				<dt>${esc(t('pay.network'))}</dt><dd>${esc(network)}</dd>
+				<dt>${esc(t('pay.protocol'))}</dt><dd>x402</dd>
 			</dl>
 			${feeNote ? `<p class="note">${esc(feeNote)}</p>` : ''}
 			<div class="body"></div>
@@ -214,32 +217,32 @@ export function openCheckout({ doc = document, merchant, action, price, network,
 		setClosable(v) {
 			closable = !!v;
 			xBtn.setAttribute('aria-disabled', closable ? 'false' : 'true');
-			xBtn.title = closable ? '' : 'Settling, please wait';
+			xBtn.title = closable ? '' : t('pay.settling_wait');
 		},
 		/** @param {Array<{ id: string, name: string, icon: string }>} wallets */
 		showWallets(wallets, onPick) {
-			body.innerHTML = `<div class="wallets" role="group" aria-label="Choose a wallet">${wallets.map((w, i) => `
+			body.innerHTML = `<div class="wallets" role="group" aria-label="${esc(t('pay.choose_wallet_group'))}">${wallets.map((w, i) => `
 				<button type="button" class="btn" data-i="${i}">${w.icon ? `<img src="${esc(w.icon)}" alt="">` : ''}${esc(w.name)}</button>`).join('')}
 			</div>`;
 			body.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => onPick(wallets[Number(b.dataset.i)])));
-			setStatus('Choose a Solana wallet to pay with.');
+			setStatus(t('pay.choose_wallet'));
 			focusFirstAction();
 		},
 		/** @param {Array<{ name: string, url: string }>} links */
 		showNoWallet(links, onRetry) {
 			body.innerHTML = `
-				<p>No Solana wallet was found in this browser. Install one, then try again:</p>
-				<div class="wallets">${links.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">Get ${esc(l.name)}</a>`).join('')}</div>
-				<div class="row"><button type="button" class="btn primary" data-retry>I installed one, try again</button></div>`;
+				<p>${esc(t('pay.no_wallet_body'))}</p>
+				<div class="wallets">${links.map((l) => `<a class="btn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(t('pay.get_wallet', { name: l.name }))}</a>`).join('')}</div>
+				<div class="row"><button type="button" class="btn primary" data-retry>${esc(t('pay.installed_retry'))}</button></div>`;
 			body.querySelector('[data-retry]').addEventListener('click', onRetry);
-			setStatus('No wallet found.', 'error');
+			setStatus(t('pay.no_wallet_status'), 'error');
 			focusFirstAction();
 		},
 		progress(step, text) {
 			const idx = STEPS.findIndex(([k]) => k === step);
 			let list = body.querySelector('.steps');
 			if (!list) {
-				body.innerHTML = `<ol class="steps">${STEPS.map(([k, label]) => `<li data-step="${k}">${esc(label)}</li>`).join('')}</ol>`;
+				body.innerHTML = `<ol class="steps">${STEPS.map(([k, label]) => `<li data-step="${k}">${esc(t(label))}</li>`).join('')}</ol>`;
 				list = body.querySelector('.steps');
 			}
 			list.querySelectorAll('li').forEach((li, i) => {
@@ -252,18 +255,18 @@ export function openCheckout({ doc = document, merchant, action, price, network,
 		},
 		success({ text, explorerUrl }) {
 			body.innerHTML = `
-				<ol class="steps">${STEPS.map(([k, label]) => `<li data-step="${k}" data-state="done">${esc(label)}</li>`).join('')}</ol>
-				${explorerUrl ? `<p><a class="link" href="${esc(explorerUrl)}" target="_blank" rel="noopener noreferrer">View the transaction on Solscan</a></p>` : ''}
-				<div class="row"><button type="button" class="btn primary" data-done>Done</button></div>`;
+				<ol class="steps">${STEPS.map(([k, label]) => `<li data-step="${k}" data-state="done">${esc(t(label))}</li>`).join('')}</ol>
+				${explorerUrl ? `<p><a class="link" href="${esc(explorerUrl)}" target="_blank" rel="noopener noreferrer">${esc(t('pay.view_solscan'))}</a></p>` : ''}
+				<div class="row"><button type="button" class="btn primary" data-done>${esc(t('pay.done'))}</button></div>`;
 			body.querySelector('[data-done]').addEventListener('click', () => onClose?.('done'));
 			setStatus(text, 'ok');
 			focusFirstAction();
 		},
-		error({ message, onRetry, retryLabel = 'Try again', onAlt = null, altLabel = '' }) {
+		error({ message, onRetry, retryLabel = t('common.try_again'), onAlt = null, altLabel = '' }) {
 			body.innerHTML = `<div class="row">
 				${onRetry ? `<button type="button" class="btn primary" data-retry>${esc(retryLabel)}</button>` : ''}
 				${onAlt ? `<button type="button" class="btn" data-alt>${esc(altLabel)}</button>` : ''}
-				<button type="button" class="btn" data-cancel>Close</button></div>`;
+				<button type="button" class="btn" data-cancel>${esc(t('common.close'))}</button></div>`;
 			body.querySelector('[data-retry]')?.addEventListener('click', onRetry);
 			body.querySelector('[data-alt]')?.addEventListener('click', onAlt);
 			body.querySelector('[data-cancel]').addEventListener('click', () => onClose?.());

@@ -173,6 +173,20 @@ html, body {
 	color: #cdeefe;
 	box-shadow: 0 0 10px rgba(74, 214, 255, 0.35);
 }
+/* Language picker (src/i18n/index.js): a bare <select> inside a pill. */
+.club-lang { padding: 0 4px 0 8px; }
+.club-lang-select {
+	appearance: none;
+	-webkit-appearance: none;
+	font: inherit;
+	color: inherit;
+	background: transparent;
+	border: 0;
+	padding: 5px 4px;
+	cursor: pointer;
+}
+.club-lang-select option { color: #111; }
+.club-lang:focus-within { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 
 /* ── Presence bar ─────────────────────────────────── */
 .club-presence {

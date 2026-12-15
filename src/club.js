@@ -69,6 +69,7 @@ import { apiUrl, assetUrl, getConfig, localUrl, mapManifest, priceLabel } from '
 import { trapFocus } from './shared/focus-trap.js';
 import { fromAtomics } from '../shared/money.js';
 import { dancerMeta } from './club-dancers.js';
+import { formatCount, formatDecimal, formatTime, t } from './i18n/index.js';
 
 // Avatars and clips come from CLUB_ASSET_ORIGIN; the venue, props and audio
 // ship with this client and resolve against the page base (src/config.js).
@@ -167,10 +168,10 @@ if (tipFeedEl) {
 		compact: true,
 		live: true,
 		icon: '💸',
-		title: 'No tips yet',
+		title: t('feed.empty_title'),
 		body: getConfig().payments === 'x402'
-			? `Tip a dancer and they take the pole. Every tip lands here live, paid on-chain for ${priceLabel('tip')}. Be the first.`
-			: 'Tip a dancer and they take the pole. Every tip lands here live. Demo mode: tips are free. Be the first.',
+			? t('feed.empty_body_x402', { price: priceLabel('tip') })
+			: t('feed.empty_body_demo'),
 	});
 }
 
@@ -189,8 +190,8 @@ function fmtUsd(atomics, decimals = getConfig().decimals ?? 6) {
 	let s;
 	try { s = fromAtomics(String(atomics), decimals); } catch { return ''; }
 	const [whole, frac = ''] = s.split('.');
-	if (whole === '0' && frac && Number(`0.${frac}`) < 0.01) return `$${s}`;
-	return `$${whole}.${(frac + '00').slice(0, 2)}`;
+	if (whole === '0' && frac && Number(`0.${frac}`) < 0.01) return `$${formatDecimal(s)}`;
+	return `$${formatDecimal(`${whole}.${(frac + '00').slice(0, 2)}`)}`;
 }
 
 // Dedupe ring: the local x402 echo and the SSE channel both deliver the same
@@ -211,11 +212,7 @@ function rememberTicketId(id) {
 }
 
 function formatTimestamp(isoOrDate) {
-	try {
-		const d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
-		if (isNaN(d.getTime())) return '';
-		return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-	} catch { return ''; }
+	try { return formatTime(isoOrDate); } catch { return ''; }
 }
 
 // Render one tip into the feed. Accepts both the server row shape
@@ -228,8 +225,8 @@ function renderTipRow(rowLike, { live = false, prepend = true } = {}) {
 
 	const dancerId = String(rowLike.dancer ?? '?').replace(/[<>&"]/g, '');
 	const dancerIdx = parseInt(dancerId, 10) - 1;
-	const dancerName = DANCER_META[dancerIdx]?.name || `Dancer ${dancerId}`;
-	const label = rowLike.label ?? rowLike.dance ?? 'dance';
+	const dancerName = DANCER_META[dancerIdx]?.name || t('dancer.generic', { id: dancerId });
+	const label = rowLike.label ?? rowLike.dance ?? '';
 	const payer = rowLike.payer ?? null;
 	const amountAtomics = rowLike.amount_atomics ?? rowLike.amountAtomics ?? null;
 	const network = rowLike.network ?? '';
@@ -240,15 +237,15 @@ function renderTipRow(rowLike, { live = false, prepend = true } = {}) {
 	const row = document.createElement('div');
 	row.className = 'club-tip-row';
 	if (live) row.classList.add('is-live');
-	const who = payer ? `${payer.slice(0, 4)}...${payer.slice(-4)}` : 'someone';
+	const who = payer ? `${payer.slice(0, 4)}...${payer.slice(-4)}` : t('common.someone');
 	// A platform wallet (x402 ring or roster agent) is labeled as an agent, never
 	// passed off as a person in the room.
-	const agentBadge = rowLike.agent ? '<span class="club-tip-agent" title="Paid by an agent wallet">agent</span>' : '';
+	const agentBadge = rowLike.agent ? `<span class="club-tip-agent" title="${escapeText(t('feed.agent_title'))}">${escapeText(t('feed.agent'))}</span>` : '';
 	const safeLabel = String(label).replace(/[<>&]/g, '');
 	const time = formatTimestamp(timestamp);
 	row.innerHTML = `
 		<span class="club-tip-time">${escapeText(time)}</span>
-		<span class="club-tip-mid"><span class="club-tip-who">${escapeText(who)}</span>${agentBadge} tipped ${escapeText(dancerName)} &rarr; ${escapeText(safeLabel)}</span>
+		<span class="club-tip-mid"><span class="club-tip-who">${escapeText(who)}</span>${agentBadge} ${escapeText(t('feed.tipped', { dancer: dancerName, dance: safeLabel }))}</span>
 		<span class="club-tip-amt">${escapeText(fmtUsd(amountAtomics))}</span>
 	`;
 	if (prepend) {
@@ -314,10 +311,10 @@ async function loadInitialTips({ attempt = 0 } = {}) {
 	} catch (err) {
 		log.warn('[club] tip history failed', err);
 		if (attempt === 0) {
-			setFeedStatus("Couldn't load tip history — retrying", 'error');
+			setFeedStatus(t('feed.history_retrying'), 'error');
 			setTimeout(() => loadInitialTips({ attempt: 1 }), 4000);
 		} else {
-			setFeedStatus("Couldn't load tip history", 'error');
+			setFeedStatus(t('feed.history_failed'), 'error');
 		}
 	}
 }
@@ -349,7 +346,7 @@ const SSE_BASE_DELAY_MS = 1000;   // first retry ~1s
 const SSE_MAX_DELAY_MS  = 30000;  // cap backoff at 30s during a long outage
 function subscribeTipStream() {
 	if (typeof window.EventSource !== 'function') {
-		setFeedStatus('Live updates paused', 'paused');
+		setFeedStatus(t('feed.paused'), 'paused');
 		return null;
 	}
 	let es = null;
@@ -412,7 +409,7 @@ function subscribeTipStream() {
 			clearTimeout(helloResetTimer);
 			consecutiveFailures += 1;
 			if (consecutiveFailures >= 3) {
-				setFeedStatus('Live updates paused', 'paused');
+				setFeedStatus(t('feed.paused'), 'paused');
 			}
 			scheduleReconnect();
 		};
@@ -1295,7 +1292,6 @@ const POLE_STATS_REFRESH_MS = 60_000;
 /** @type {Map<string, {people:number, agents:number}>} */
 const poleStats = new Map();
 let poleStatsSeeded = false;
-const compactNumber = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
 
 function renderPoleStats(id) {
 	const el = document.getElementById(`club-pole-stats-${id}`);
@@ -1305,11 +1301,11 @@ function renderPoleStats(id) {
 	let text;
 	let label;
 	if (!people && !agents) {
-		text = 'No tips yet today';
-		label = 'No tips in the last 24 hours';
+		text = t('pole.stats_none');
+		label = t('pole.stats_none_aria');
 	} else {
-		text = `${compactNumber.format(people)} from people · ${compactNumber.format(agents)} from agents`;
-		label = `Last 24 hours: ${people} tips from people, ${agents} from platform agents`;
+		text = t('pole.stats', { people: formatCount(people, { compact: true }), agents: formatCount(agents, { compact: true }) });
+		label = t('pole.stats_aria', { people: formatCount(people), agents: formatCount(agents) });
 	}
 	el.textContent = text;
 	el.setAttribute('aria-label', label);
@@ -1336,7 +1332,7 @@ async function refreshPoleStats() {
 		for (const st of stations) {
 			const el = document.getElementById(`club-pole-stats-${st.id}`);
 			if (el && !poleStats.has(st.id)) {
-				el.textContent = 'Tip count unavailable';
+				el.textContent = t('pole.stats_unavailable');
 				el.classList.remove('is-loading');
 			}
 		}
@@ -1550,7 +1546,7 @@ function loadWithProgress(loader, url, label) {
 			(e) => {
 				if (e && e.total > 0) {
 					const pct = Math.round((e.loaded / e.total) * 100);
-					setStatus(`${label} ${pct}%`);
+					setStatus(t('status.progress', { label, pct }));
 				}
 			},
 			(err) => {
@@ -1562,7 +1558,7 @@ function loadWithProgress(loader, url, label) {
 }
 
 async function bootstrap() {
-	setStatus('Loading club…');
+	setStatus(t('status.loading_club'));
 
 	const loader = gltfLoader(renderer);
 	const rgbe = new HDRLoader();
@@ -1578,8 +1574,8 @@ async function bootstrap() {
 	const dancerUrls = await Promise.all(DANCER_META.map(resolveDancerAvatarUrl));
 	const avatarUrls = [...new Set([AVATAR_URL, ...dancerUrls])];
 	const [venueGltf, hdrTexture, manifest, poleGltf, stageGltf, ...avatarGltfs] = await Promise.all([
-		loadWithProgress(loader, VENUE_GLB_URL, 'Loading club…'),
-		loadWithProgress(rgbe, VENUE_HDRI_URL, 'Loading lighting…'),
+		loadWithProgress(loader, VENUE_GLB_URL, t('status.loading_club')),
+		loadWithProgress(rgbe, VENUE_HDRI_URL, t('status.loading_lighting')),
 		fetch(MANIFEST_URL, { cache: 'force-cache' }).then((r) => {
 			if (!r.ok) throw new Error(`HTTP ${r.status} loading animation manifest`);
 			return r.json().then(mapManifest);
@@ -1719,7 +1715,7 @@ async function bootstrap() {
 		if (firstPole) clubCam.setVip(firstPole);
 	}
 
-	setStatus('Tip a pole to make her dance.', { kind: 'ok' });
+	setStatus(t('status.ready'), { kind: 'ok' });
 }
 
 // ── Audio mixer (Web Audio API, lazy-created on first user gesture) ──────
@@ -1834,9 +1830,9 @@ function enableTipButtons() {
 function onTipButtonsUnavailable() {
 	for (const card of poleCardEls.values()) {
 		const btn = card.querySelector('.club-tip-btn');
-		if (btn) btn.title = 'Payment widget unavailable — reload to try again';
+		if (btn) btn.title = t('status.widget_unavailable_title');
 	}
-	setStatus('Payment widget failed to load — reload the page to tip.', { kind: 'error' });
+	setStatus(t('status.widget_failed'), { kind: 'error' });
 }
 
 // ── Tip flow (x402 drop-in) ──────────────────────────────────────────────
@@ -1848,19 +1844,19 @@ let tipInFlight = false;
 async function tipDancer({ dancer, dance, button }) {
 	if (tipInFlight) return;
 	if (!window.X402?.pay) {
-		setStatus('Payment widget still loading — try again in a second.', { kind: 'error' });
+		setStatus(t('status.widget_loading'), { kind: 'error' });
 		return;
 	}
 
 	const station = stations.find((s) => s.id === String(dancer));
 	if (!station) {
-		setStatus(`No dancer ${dancer} on stage.`, { kind: 'error' });
+		setStatus(t('status.no_dancer', { id: dancer }), { kind: 'error' });
 		return;
 	}
 	// Your own routine still playing on this pole blocks a second tip there.
 	// Anyone else's routine does not: your tip takes the pole over.
 	if (station.performing && station.activeTicket?.local) {
-		setStatus(`${dancerNameFor(station.id)} is still dancing for you. Tip another pole.`, { kind: 'warn' });
+		setStatus(t('status.still_dancing', { name: dancerNameFor(station.id) }), { kind: 'warn' });
 		return;
 	}
 
@@ -1890,14 +1886,14 @@ async function tipDancer({ dancer, dance, button }) {
 	button?.classList.add('is-pending');
 	button?.setAttribute('aria-busy', 'true');
 	const originalLabel = button?.textContent;
-	if (button) button.textContent = 'Open wallet…';
+	if (button) button.textContent = t('door.open_wallet');
 
 	try {
 		const out = await window.X402.pay({
 			endpoint: url,
 			method: 'GET',
 			merchant: getConfig().name,
-			action: `Tip ${dancerNameFor(String(dancer))}: ${DANCES.find((d) => d.key === dance)?.label || dance}`,
+			action: t('status.tip_action', { name: dancerNameFor(String(dancer)), dance: DANCES.find((d) => d.key === dance)?.label || dance }),
 			autoConnect: true,
 			// Clear the checkout the instant the tip settles — the dancer takes the
 			// pole right behind it, and a lingering "Done" receipt at the top
@@ -1906,7 +1902,7 @@ async function tipDancer({ dancer, dance, button }) {
 		});
 		const ticket = out?.result;
 		if (!ticket?.ok) {
-			throw new Error(ticket?.message || ticket?.error || 'The tip did not settle.');
+			throw new Error(ticket?.message || ticket?.error || t('status.tip_not_settled'));
 		}
 		// A short triple buzz on phones the moment USDC settles — the tip lands
 		// in your hand the way it lands on stage.
@@ -1918,7 +1914,7 @@ async function tipDancer({ dancer, dance, button }) {
 		bumpPoleStats(station.id, { agent: false });
 		station.startPerformance({ ...ticket, local: true }).catch((err) => {
 			log.warn('[club] startPerformance failed', err);
-			setStatus('Performance hit a snag — tip again to retry.', { kind: 'warn' });
+			setStatus(t('status.performance_snag'), { kind: 'warn' });
 		});
 
 		// Crossfade ambience → style loop in sync with the dancer walking
@@ -1928,7 +1924,7 @@ async function tipDancer({ dancer, dance, button }) {
 		if (trackName) {
 			audio.fadeToStyle(trackName).then(() => {
 				const label = TRACK_LABELS[trackName] || trackName;
-				setStatus(`Now playing: ${label}`, { kind: 'ok' });
+				setStatus(t('status.now_playing', { track: label }), { kind: 'ok' });
 			}).catch((err) => log.warn('[club] fadeToStyle', err));
 		}
 
@@ -1943,12 +1939,12 @@ async function tipDancer({ dancer, dance, button }) {
 			amount_atomics: ticket.amountAtomics,
 			network: ticket.network,
 		}, { live: true });
-		setStatus(`Dancer ${ticket.dancer} → ${ticket.label}`, { kind: 'ok' });
+		setStatus(t('status.dancer_to', { id: ticket.dancer, dance: ticket.label }), { kind: 'ok' });
 		// Fire-and-forget refresh — keep the leaderboard in sync with the tip.
 		if (typeof fetchLeaderboard === 'function') fetchLeaderboard();
 	} catch (err) {
 		if (err?.code !== 'cancelled') {
-			setStatus(err?.message || 'The tip failed.', { kind: 'error' });
+			setStatus(err?.message || t('status.tip_failed'), { kind: 'error' });
 		}
 	} finally {
 		tipInFlight = false;
@@ -1994,7 +1990,7 @@ function bindMutePill() {
 	const btn = document.getElementById('club-audio-toggle');
 	if (!btn) return;
 	const render = () => {
-		btn.textContent = audio.muted ? '🔇 Audio off' : '🔊 Audio on';
+		btn.textContent = audio.muted ? t('audio.off') : t('audio.on');
 		btn.setAttribute('aria-pressed', audio.muted ? 'true' : 'false');
 	};
 	render();
@@ -2014,7 +2010,7 @@ function bindSpatialPill() {
 	if (!btn) return;
 	const render = () => {
 		const on = audio.is8D();
-		btn.textContent = on ? '🎧 8D on' : '🎧 8D off';
+		btn.textContent = on ? t('audio.8d_on') : t('audio.8d_off');
 		btn.setAttribute('aria-pressed', on ? 'true' : 'false');
 	};
 	render();
@@ -2035,7 +2031,7 @@ function ensureFreeCamChip() {
 	const chip = document.createElement('button');
 	chip.type = 'button';
 	chip.id = 'club-free-cam';
-	chip.textContent = '↩ Free cam';
+	chip.textContent = t('cam.free');
 	chip.hidden = true;
 	chip.addEventListener('click', () => clubCam.setFree());
 	const stage = document.getElementById('club-stage');
@@ -2046,8 +2042,7 @@ function ensureFreeCamChip() {
 function updateFreeCamChip(mode) {
 	const chip = ensureFreeCamChip();
 	chip.hidden = (mode === 'free');
-	if (mode === 'auto') chip.textContent = '↩ Free cam (auto-orbiting)';
-	else chip.textContent = '↩ Free cam';
+	chip.textContent = mode === 'auto' ? t('cam.free_auto') : t('cam.free');
 }
 
 // ── Auto-follow tips toggle (persisted) ──────────────────────────────────
@@ -2086,16 +2081,16 @@ function updatePoleCardStatus(poleId, status, { local = false } = {}) {
 		dotEl.classList.add(status === 'performing' ? 'is-performing' : status === 'backstage' ? 'is-backstage' : 'is-idle');
 	}
 	if (labelEl) {
-		labelEl.textContent = status === 'performing' ? 'Performing' : status === 'backstage' ? 'Backstage' : 'Idle';
+		labelEl.textContent = t(status === 'performing' ? 'pole.performing' : status === 'backstage' ? 'pole.backstage' : 'pole.idle');
 	}
 	if (btnEl) {
 		if (status === 'performing' && local) {
 			btnEl.disabled = true;
-			btnEl.textContent = 'Dancing for you';
+			btnEl.textContent = t('pole.dancing_for_you');
 		} else {
 			// Never enable ahead of the payment widget.
 			btnEl.disabled = !tipButtonsLive;
-			btnEl.textContent = `Tip ${priceLabel('tip')}`;
+			btnEl.textContent = t('pole.tip', { price: priceLabel('tip') });
 		}
 	}
 	if (progressEl) {
@@ -2195,7 +2190,7 @@ function currentAvatarKey(poleId) {
 	return saved && avatarCatalog.has(saved) ? saved : defaultAvatarKey(poleId);
 }
 function dancerNameFor(poleId) {
-	return DANCER_META[parseInt(poleId, 10) - 1]?.name || `Dancer ${poleId}`;
+	return DANCER_META[parseInt(poleId, 10) - 1]?.name || t('dancer.generic', { id: poleId });
 }
 
 function loadAvatarTemplate(url) {
@@ -2256,7 +2251,7 @@ function pickTile(a, currentKey) {
 	return `<button type="button" class="club-pick-tile${a.key === currentKey ? ' selected' : ''}" data-key="${escapeText(a.key)}" title="${escapeText(a.name)}">
 		<span class="club-pick-thumb">${avatarThumbHTML(a, a.name)}</span>
 		<span class="club-pick-name">${escapeText(a.name)}</span>
-		${a.starter ? '<span class="club-pick-badge">starter</span>' : ''}
+		${a.starter ? `<span class="club-pick-badge">${escapeText(t('picker.starter'))}</span>` : ''}
 	</button>`;
 }
 
@@ -2264,7 +2259,7 @@ function renderPickerGrid() {
 	if (!pickGridEl) return;
 	const entries = [...avatarCatalog.values()];
 	if (!entries.length) {
-		pickGridEl.innerHTML = '<div class="club-pick-loading">Loading avatars…</div>';
+		pickGridEl.innerHTML = `<div class="club-pick-loading">${escapeText(t('picker.loading'))}</div>`;
 		return;
 	}
 	const current = currentAvatarKey(pickerPoleId);
@@ -2272,7 +2267,7 @@ function renderPickerGrid() {
 	const gallery = entries.filter((e) => !e.starter);
 	let html = starters.map((e) => pickTile(e, current)).join('');
 	if (gallery.length) {
-		html += '<div class="club-pick-sep">Community gallery</div>' + gallery.map((e) => pickTile(e, current)).join('');
+		html += `<div class="club-pick-sep">${escapeText(t('picker.community'))}</div>` + gallery.map((e) => pickTile(e, current)).join('');
 	}
 	pickGridEl.innerHTML = html;
 }
@@ -2281,7 +2276,7 @@ let releasePickerFocus = null;
 function openPicker(poleId) {
 	if (!pickerEl) return;
 	pickerPoleId = poleId;
-	if (pickSubEl) pickSubEl.textContent = `Pick who dances on ${dancerNameFor(poleId)}'s pole — swaps live on stage.`;
+	if (pickSubEl) pickSubEl.textContent = t('picker.sub_pole', { name: dancerNameFor(poleId) });
 	renderPickerGrid();
 	pickerEl.hidden = false;
 	releasePickerFocus?.();
@@ -2338,11 +2333,11 @@ async function swapPoleAvatar(poleId, key) {
 		savePoleAvatar(poleId, key);
 		refreshAvatarButton(poleId);
 		clearAvatarReselect(poleId);
-		setStatus(`${dancerNameFor(poleId)} now wearing ${entry.name}.`, { kind: 'ok' });
+		setStatus(t('status.avatar_on', { name: dancerNameFor(poleId), avatar: entry.name }), { kind: 'ok' });
 		return true;
 	} catch (err) {
 		log.warn(`[club] avatar swap failed for pole ${poleId}`, err);
-		setStatus("Couldn't load that avatar — keeping the current look.", { kind: 'error' });
+		setStatus(t('status.avatar_failed'), { kind: 'error' });
 		return false;
 	}
 }
@@ -2383,13 +2378,13 @@ async function initAvatarSelector(dancerUrls) {
 		if (!avatarCatalog.has(key)) {
 			// The saved avatar isn't in the catalog anymore — clear it and prompt.
 			forgetPoleAvatar(pole.id);
-			markAvatarReselect(pole.id, `${dancerNameFor(pole.id)}'s saved look is no longer available — pick a new one.`);
+			markAvatarReselect(pole.id, t('status.avatar_gone', { name: dancerNameFor(pole.id) }));
 			continue;
 		}
 
 		const ok = await swapPoleAvatar(pole.id, key);
 		if (!ok) {
-			markAvatarReselect(pole.id, `Couldn't restore ${dancerNameFor(pole.id)}'s saved look — tap to choose again.`);
+			markAvatarReselect(pole.id, t('status.avatar_restore_failed', { name: dancerNameFor(pole.id) }));
 		}
 	}
 }
@@ -2403,7 +2398,7 @@ function markAvatarReselect(poleId, message) {
 		btn.classList.add('needs-reselect');
 		btn.title = message;
 		const change = btn.querySelector('.club-avatar-change');
-		if (change) change.textContent = 'Re-select avatar';
+		if (change) change.textContent = t('pole.reselect_avatar');
 	}
 	setStatus(message, { kind: 'warn' });
 }
@@ -2415,7 +2410,7 @@ function clearAvatarReselect(poleId) {
 	btn.classList.remove('needs-reselect');
 	btn.removeAttribute('title');
 	const change = btn.querySelector('.club-avatar-change');
-	if (change) change.textContent = 'Change avatar';
+	if (change) change.textContent = t('pole.change_avatar');
 }
 
 function renderPoles() {
@@ -2427,7 +2422,7 @@ function renderPoles() {
 		const card = document.createElement('div');
 		card.className = 'club-pole-card';
 		card.setAttribute('role', 'listitem');
-		card.setAttribute('aria-label', `Pole ${pole.id} - ${meta.name}`);
+		card.setAttribute('aria-label', t('pole.card', { id: pole.id, name: meta.name }));
 		card.dataset.poleId = pole.id;
 
 		card.innerHTML = `
@@ -2437,33 +2432,33 @@ function renderPoles() {
 					<span class="club-dancer-bio" title="${escapeText(meta.bio)}">${escapeText(meta.bio)}</span>
 				</div>
 				<span class="club-pole-row-right">
-					<button type="button" class="club-cam-btn" data-pole="${pole.id}" title="VIP camera for ${escapeText(meta.name)}" aria-label="VIP camera for pole ${pole.id}">VIP</button>
+					<button type="button" class="club-cam-btn" data-pole="${pole.id}" title="${escapeText(t('pole.vip_title', { name: meta.name }))}" aria-label="${escapeText(t('pole.vip_aria', { id: pole.id }))}">VIP</button>
 				</span>
 			</div>
-			<div class="club-pole-status" aria-label="Status: Idle">
+			<div class="club-pole-status" aria-label="${escapeText(t('pole.status_aria', { status: t('pole.idle') }))}">
 				<span class="club-status-dot is-idle" aria-hidden="true"></span>
-				<span class="club-pole-status-label">Idle</span>
-				<span class="club-pole-stats is-loading" id="club-pole-stats-${pole.id}" aria-label="Loading tips today">Counting tonight's tips…</span>
+				<span class="club-pole-status-label">${escapeText(t('pole.idle'))}</span>
+				<span class="club-pole-stats is-loading" id="club-pole-stats-${pole.id}" aria-label="${escapeText(t('pole.stats_loading_aria'))}">${escapeText(t('pole.stats_loading'))}</span>
 			</div>
-			<div class="club-pole-progress" style="display:none" role="progressbar" aria-label="Performance progress" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+			<div class="club-pole-progress" style="display:none" role="progressbar" aria-label="${escapeText(t('pole.progress'))}" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
 				<div class="club-pole-progress-bar" style="width:0%"></div>
 			</div>
-			<button type="button" class="club-avatar-btn" data-pole="${pole.id}" aria-label="Change ${escapeText(meta.name)}'s avatar" disabled>
+			<button type="button" class="club-avatar-btn" data-pole="${pole.id}" aria-label="${escapeText(t('pole.change_avatar_aria', { name: meta.name }))}" disabled>
 				<span class="club-avatar-chip"><span class="club-avatar-initials">${escapeText(meta.name.slice(0, 2).toUpperCase())}</span></span>
 				<span class="club-avatar-meta">
 					<span class="club-avatar-cur">${escapeText(meta.name)}</span>
-					<span class="club-avatar-change">Change avatar</span>
+					<span class="club-avatar-change">${escapeText(t('pole.change_avatar'))}</span>
 				</span>
 			</button>
 			<label class="club-pole-style">
-				<span class="sr-only">Dance style for ${escapeText(meta.name)}</span>
-				Style
-				<select data-dancer="${pole.id}" class="club-pole-select" aria-label="Dance style for pole ${pole.id}">
+				<span class="sr-only">${escapeText(t('pole.style_aria', { name: meta.name }))}</span>
+				${escapeText(t('pole.style'))}
+				<select data-dancer="${pole.id}" class="club-pole-select" aria-label="${escapeText(t('pole.style_pole_aria', { id: pole.id }))}">
 					${DANCES.map((d) => `<option value="${d.key}">${d.label}</option>`).join('')}
 				</select>
 			</label>
-			<button type="button" class="club-tip-btn" data-dancer="${pole.id}" aria-label="Tip ${escapeText(meta.name)} ${priceLabel('tip')} USDC" disabled aria-disabled="true" title="Connecting payment widget…">
-				Tip ${priceLabel('tip')}
+			<button type="button" class="club-tip-btn" data-dancer="${pole.id}" aria-label="${escapeText(t('pole.tip_aria', { name: meta.name, price: priceLabel('tip') }))}" disabled aria-disabled="true" title="${escapeText(t('pole.tip_connecting'))}">
+				${escapeText(t('pole.tip', { price: priceLabel('tip') }))}
 			</button>
 		`;
 		polesPanel.appendChild(card);
@@ -2822,10 +2817,10 @@ const LB_REFRESH_MS = 30_000;
 // On 24h or 1h the club has simply been quiet, and telling a visitor there has
 // never been a tip here when the all-time board is full reads as broken.
 const LB_EMPTY_COPY = {
-	hour: 'Quiet hour so far. Tip a dancer and take the top spot.',
-	day: 'No tips in the last 24 hours. Tip a dancer and take the top spot.',
-	week: 'No tips this week. Tip a dancer and take the top spot.',
-	all: 'No tips yet. Be the first to tip a dancer!',
+	hour: 'lb.empty_hour',
+	day: 'lb.empty_day',
+	week: 'lb.empty_week',
+	all: 'lb.empty_all',
 };
 let lbWindow = 'day';
 let lbTimer = null;
@@ -2885,26 +2880,17 @@ async function fetchLeaderboard({ force = false } = {}) {
 function renderLeaderboardError(kind) {
 	if (!lbRowsEl) return;
 	const copy = {
-		network: {
-			msg: "You're offline — the leaderboard couldn't load.",
-			cta: 'Retry',
-		},
-		down: {
-			msg: 'The leaderboard is temporarily unavailable.',
-			cta: 'Try again',
-		},
-		server: {
-			msg: "Couldn't load the leaderboard.",
-			cta: 'Retry',
-		},
-	}[kind] || { msg: "Couldn't load the leaderboard.", cta: 'Retry' };
+		network: { msg: 'lb.err_network', cta: 'common.retry' },
+		down: { msg: 'lb.err_down', cta: 'common.try_again' },
+		server: { msg: 'lb.err_server', cta: 'common.retry' },
+	}[kind] || { msg: 'lb.err_server', cta: 'common.retry' };
 	lbRowsEl.innerHTML =
 		`<div class="club-lb-empty club-lb-error">` +
-		`<span>${copy.msg}</span>` +
-		`<button type="button" class="club-lb-retry">${copy.cta}</button>` +
+		`<span>${escapeText(t(copy.msg))}</span>` +
+		`<button type="button" class="club-lb-retry">${escapeText(t(copy.cta))}</button>` +
 		`</div>`;
 	lbRowsEl.querySelector('.club-lb-retry')?.addEventListener('click', () => {
-		lbRowsEl.innerHTML = '<div class="club-lb-empty">Loading leaderboard…</div>';
+		lbRowsEl.innerHTML = `<div class="club-lb-empty">${escapeText(t('lb.loading'))}</div>`;
 		fetchLeaderboard({ force: true });
 	});
 }
@@ -2925,7 +2911,7 @@ function renderLeaderboard(rows, windowKey = lbWindow) {
 		|| Number(row.total_atomics || 0) > 0
 	));
 	if (!ranked.some((row) => Number(row.total_atomics || 0) > 0)) {
-		lbRowsEl.innerHTML = `<div class="club-lb-empty">${LB_EMPTY_COPY[windowKey] || LB_EMPTY_COPY.all}</div>`;
+		lbRowsEl.innerHTML = `<div class="club-lb-empty">${escapeText(t(LB_EMPTY_COPY[windowKey] || LB_EMPTY_COPY.all))}</div>`;
 		return;
 	}
 
@@ -2943,7 +2929,7 @@ function renderLeaderboard(rows, windowKey = lbWindow) {
 		// naming the same pole differently reads as a different dancer entirely.
 		// display_name still carries dancers who have left the lineup.
 		const metaName = DANCER_META[dancerIdx]?.name || null;
-		const name = String(metaName || row.display_name || `Dancer ${dancerId}`).replace(/[<>&]/g, '');
+		const name = String(metaName || row.display_name || t('dancer.generic', { id: dancerId })).replace(/[<>&]/g, '');
 
 		// Rank badge: gold/silver/bronze for top 3.
 		let rankClass = '';
@@ -2953,13 +2939,13 @@ function renderLeaderboard(rows, windowKey = lbWindow) {
 		else if (i === 2) { rankClass = 'is-bronze'; rankLabel = '3'; }
 
 		const unpaidLabel = unpaid > 0
-			? `<small>${fmtUsd(unpaid)} unpaid</small>`
+			? `<small>${escapeText(t('lb.unpaid', { amount: fmtUsd(unpaid) }))}</small>`
 			: '';
 		div.innerHTML = `
-			<span class="club-lb-rank ${rankClass}" aria-label="Rank ${i + 1}">${rankLabel}</span>
+			<span class="club-lb-rank ${rankClass}" aria-label="${escapeText(t('lb.rank', { n: i + 1 }))}">${rankLabel}</span>
 			<span class="club-lb-name">${escapeText(name)}${unpaidLabel}</span>
-			<span class="club-lb-amt" aria-label="Total tipped: ${total > 0 ? fmtUsd(total) : 'none'}">${total > 0 ? fmtUsd(total) : '—'}</span>
-			<span class="club-lb-tips" aria-label="${row.tip_count || 0} tips">${row.tip_count || 0}×</span>
+			<span class="club-lb-amt" aria-label="${escapeText(t('lb.total', { amount: total > 0 ? fmtUsd(total) : t('lb.total_none') }))}">${total > 0 ? fmtUsd(total) : '—'}</span>
+			<span class="club-lb-tips" aria-label="${escapeText(t('lb.tips', { n: Number(row.tip_count) || 0 }))}">${formatCount(Number(row.tip_count) || 0)}×</span>
 		`;
 		frag.appendChild(div);
 	});
@@ -2978,7 +2964,7 @@ function setLeaderboardWindow(next) {
 	// Show loading skeleton while fetching.
 	if (lbRowsEl) {
 		lbRowsEl.innerHTML = `
-			<div class="club-lb-skeleton" aria-label="Loading leaderboard"></div>
+			<div class="club-lb-skeleton" aria-label="${escapeText(t('lb.loading_aria'))}"></div>
 			<div class="club-lb-skeleton" style="opacity:0.7"></div>
 			<div class="club-lb-skeleton" style="opacity:0.4"></div>
 		`;
@@ -3035,11 +3021,7 @@ startLeaderboardPolling();
 
 	function updateClock() {
 		if (clockEl) {
-			clockEl.textContent = new Date().toLocaleTimeString([], {
-				hour: '2-digit',
-				minute: '2-digit',
-				second: '2-digit',
-			});
+			clockEl.textContent = formatTime(new Date(), { seconds: true });
 		}
 	}
 	updateClock();
@@ -3049,7 +3031,7 @@ startLeaderboardPolling();
 	const viewerCountEl = document.getElementById('club-viewer-count');
 	if (viewerCountEl && viewerBarCount) {
 		const obs = new MutationObserver(() => {
-			viewerBarCount.textContent = `${viewerCountEl.textContent} watching`;
+			viewerBarCount.textContent = t('presence.watching_n', { n: viewerCountEl.textContent });
 		});
 		obs.observe(viewerCountEl, { characterData: true, childList: true, subtree: true });
 	}
@@ -3057,7 +3039,7 @@ startLeaderboardPolling();
 	// Connection status: watch online/offline events.
 	function setConnected(online) {
 		if (connDot) connDot.classList.toggle('is-disconnected', !online);
-		if (connLabel) connLabel.textContent = online ? 'Connected' : 'Offline';
+		if (connLabel) connLabel.textContent = online ? t('conn.connected') : t('conn.offline');
 	}
 	window.addEventListener('online', () => setConnected(true));
 	window.addEventListener('offline', () => setConnected(false));
@@ -3077,7 +3059,7 @@ startLeaderboardPolling();
 bootstrap()
 	.catch((err) => {
 		log.error('[club] bootstrap failed', err);
-		setStatus(`Club failed to load: ${err.message}`, { kind: 'error' });
+		setStatus(t('status.club_failed', { message: err.message }), { kind: 'error' });
 	})
 	// Guard against a double-start: if the tab was hidden→shown during bootstrap,
 	// the visibilitychange handler may have already started the loop. Starting a
