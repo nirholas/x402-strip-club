@@ -56,6 +56,24 @@ Postgres `LISTEN/NOTIFY` delivers each new tip to every instance's viewers.
 | `CLUB_ADMIN_TOKEN` | none | Enables `/api/admin/bans`. Send `Authorization: Bearer <token>`. Use a long random value |
 | `CLUB_METRICS_TOKEN` | none | Optional. When set (16+ characters), `/metrics` needs `Authorization: Bearer <token>`; otherwise it is public. Set it when the club is on the internet and Prometheus scrapes it remotely |
 
+## Content-Security-Policy
+
+The server sends a Content-Security-Policy with the club's HTML. Scripts may
+come only from the club itself, `CLUB_ASSET_ORIGIN` and the three CDNs that
+serve `<model-viewer>`; no inline script and no `eval` (WebAssembly is
+allowed for the Draco and Basis decoders). Violations are POSTed by the browser
+to `/api/csp-report`, logged once per hour per rule as `CSP violation`, and
+counted in `csp_reports_total`.
+
+| Variable | Default | Description |
+|---|---|---|
+| `CLUB_CSP` | `report-only` | `report-only` sends `Content-Security-Policy-Report-Only` (nothing is blocked, violations are reported) plus an enforced `frame-ancestors`. `enforce` blocks anything outside the policy. `off` sends no policy |
+| `CLUB_FRAME_ANCESTORS` | `'self'` | Who may put the club in an iframe: `*`, `none`, or space-separated origins such as `https://blog.example.com` (the club's own origin is always allowed). Enforced in every mode except `off` |
+
+Turn on `enforce` once you have tipped from the browser wallets your visitors
+use and the log shows no `CSP violation` lines. If you serve the client from
+your own build with extra third-party scripts, add them or keep `report-only`.
+
 ## Examples
 
 Demo, the default:

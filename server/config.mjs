@@ -14,6 +14,7 @@ import { toAtomics } from '../shared/money.js';
 import { DANCER_IDS } from '../shared/styles.js';
 import { decodeBase58, encodeBase58, isBase58OfLength } from './base58.mjs';
 import { publicKeyFromSeed } from './x402/ed25519.mjs';
+import { CSP_MODES, parseFrameAncestors } from './csp.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -44,6 +45,7 @@ export const DEFAULT_RATE_LIMITS = Object.freeze({
 	presence: { burst: 30, perSec: 1 },
 	rpc: { burst: 60, perSec: 5 },
 	admin: { burst: 30, perSec: 1 },
+	report: { burst: 20, perSec: 1 },
 });
 
 function readVersion() {
@@ -213,6 +215,10 @@ function buildConfig(env, problems) {
 	}
 	const metricsToken = str(env.CLUB_METRICS_TOKEN) || null;
 	if (metricsToken && metricsToken.length < 16) problems.push('CLUB_METRICS_TOKEN must be at least 16 characters');
+	const csp = (str(env.CLUB_CSP) || 'report-only').toLowerCase();
+	if (!CSP_MODES.includes(csp)) problems.push(`CLUB_CSP must be one of ${CSP_MODES.join(', ')}, got "${env.CLUB_CSP}"`);
+	const frameAncestors = parseFrameAncestors(env.CLUB_FRAME_ANCESTORS);
+	if (!frameAncestors) problems.push(`CLUB_FRAME_ANCESTORS must be *, 'none', or space-separated http(s) origins, got "${env.CLUB_FRAME_ANCESTORS}"`);
 
 	return {
 		port,
@@ -237,6 +243,8 @@ function buildConfig(env, problems) {
 		trustProxy: trustRaw === '1' || trustRaw.toLowerCase() === 'true',
 		adminToken,
 		metricsToken,
+		csp: CSP_MODES.includes(csp) ? csp : 'report-only',
+		frameAncestors: frameAncestors ?? ["'self'"],
 		paymentsRetentionDays,
 		logLevel,
 		version: readVersion(),

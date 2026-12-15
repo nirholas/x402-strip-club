@@ -88,11 +88,12 @@ function pickEncoding(header) {
 }
 
 /**
- * @param {{ root: string, logger?: any }} opts
+ * @param {{ root: string, logger?: any, htmlHeaders?: (req: import('node:http').IncomingMessage) => Record<string, string> }} opts
+ *   htmlHeaders adds per-request headers to HTML responses (the Content-Security-Policy)
  * @returns {(req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, pathname: string) => Promise<boolean>}
  *   resolves false when nothing was served (caller answers 404)
  */
-export function createStaticHandler({ root, logger = null }) {
+export function createStaticHandler({ root, logger = null, htmlHeaders = null }) {
 	const base = normalize(root + sep);
 	/** @type {Map<string, Buffer>} key: path|mtime|encoding */
 	const compressed = new Map();
@@ -168,6 +169,7 @@ export function createStaticHandler({ root, logger = null }) {
 		};
 		// Assets are fetched cross-origin by embeds and the static demo; harmless for a public site.
 		headers['Access-Control-Allow-Origin'] = '*';
+		if (ext === '.html' && htmlHeaders) Object.assign(headers, htmlHeaders(req));
 
 		const inm = req.headers['if-none-match'];
 		const ims = req.headers['if-modified-since'];

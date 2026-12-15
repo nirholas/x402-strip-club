@@ -9,6 +9,7 @@ const HELP = {
 	http_requests_total: ['counter', 'HTTP requests by route and status.'],
 	sse_clients: ['gauge', 'Open live tip stream connections.'],
 	presence_viewers: ['gauge', 'Viewers currently counted in the room.'],
+	csp_reports_total: ['counter', 'Content-Security-Policy violation reports received, by directive.'],
 };
 
 const escape = (v) => String(v).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/"/g, '\\"');

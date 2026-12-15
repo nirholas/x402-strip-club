@@ -26,6 +26,13 @@ subcommand and the npm install commands.
 
 ### Security
 
+- The server sends a Content-Security-Policy with the club's HTML: scripts
+  only from the club, `CLUB_ASSET_ORIGIN` and the `<model-viewer>` CDNs, no
+  inline script or `eval`. `CLUB_CSP` picks `report-only` (default), `enforce`
+  or `off`; violations go to the new `POST /api/csp-report`, are logged and
+  counted in `csp_reports_total`. Framing by other sites is refused in every
+  mode unless `CLUB_FRAME_ANCESTORS` allows it.
+
 - The stdio MCP payer and `examples/tip-agent.mjs` pay only Circle USDC on
   mainnet or devnet (exact mint, 6 decimals). Before, an accept merely
   labelled "USDC" by a hostile club could make the agent sign a transfer of

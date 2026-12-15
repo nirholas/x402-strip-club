@@ -21,6 +21,7 @@ import { RateLimiter } from './rate-limit.mjs';
 import { createSolanaRpc, RpcError } from './solana.mjs';
 import { SseHub } from './sse.mjs';
 import { createStaticHandler } from './static.mjs';
+import { CSP_REPORT_PATH, CspReportLog, cspHeaders, parseCspReports } from './csp.mjs';
 import { encodeCheckout, prepareCheckout } from './x402/checkout.mjs';
 import { acceptFor, COVER_PATH, encodeHeader, isCharged, paymentRequired, priceFor, TIP_PATH } from './x402/requirements.mjs';
 import { recheckPayment, SETTLE_DEFAULTS, settlePayment } from './x402/settle.mjs';
@@ -37,6 +38,7 @@ export const RPC_ALLOWLIST = Object.freeze([
 	'getMinimumBalanceForRentExemption',
 ]);
 const RPC_MAX_BATCH = 10;
+const CSP_REPORT_LIMIT_BYTES = 16 * 1024;
 
 /**
  * Sponsored fees: a wallet whose payments keep landing failed costs the
@@ -126,7 +128,9 @@ export function createApp({
 	// caller spends its own rate limit instead of everyone sharing 127.0.0.1's.
 	const internalToken = randomBytes(24).toString('base64url');
 	const internalTokenHash = sha(internalToken);
-	const serveFile = staticEnabled ? createStaticHandler({ root: config.staticDir, logger }) : null;
+	const htmlHeaders = (req) => cspHeaders(config, originFor(req, config));
+	const serveFile = staticEnabled ? createStaticHandler({ root: config.staticDir, logger, htmlHeaders }) : null;
+	const cspLog = new CspReportLog();
 	let closed = false;
 
 	metrics.gauge('sse_clients', () => hub.size);
@@ -599,6 +603,25 @@ export function createApp({
 				sendJson(req, res, down && !batch ? 502 : 200, batch ? results : results[0]);
 			},
 		},
+		[CSP_REPORT_PATH]: {
+			methods: ['POST'],
+			bucket: 'report',
+			handler: async ({ req, res }) => {
+				const buf = await readBody(req, CSP_REPORT_LIMIT_BYTES);
+				let parsed;
+				try {
+					parsed = JSON.parse(buf.toString('utf8'));
+				} catch {
+					throw new HttpError(400, 'invalid_json', 'A CSP report is a JSON body.');
+				}
+				for (const v of parseCspReports(parsed)) {
+					metrics.inc('csp_reports_total', { directive: v.directive });
+					if (cspLog.fresh(v)) logger.warn('CSP violation', v);
+				}
+				res.writeHead(204, { 'Cache-Control': 'no-store' });
+				res.end();
+			},
+		},
 		'/api/admin/bans': {
 			methods: ['GET', 'POST', 'DELETE'],
 			bucket: 'admin',
@@ -776,7 +799,7 @@ export function createApp({
 			if (path === '/' && (method === 'GET' || method === 'HEAD')) {
 				label = '/';
 				const body = apiLandingPage(config, ctx.baseUrl);
-				res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Length': Buffer.byteLength(body) });
+				res.writeHead(200, { ...htmlHeaders(req), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Length': Buffer.byteLength(body) });
 				return res.end(method === 'HEAD' ? undefined : body);
 			}
 			throw new HttpError(404, 'not_found', `No route ${path}.`);

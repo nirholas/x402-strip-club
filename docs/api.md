@@ -240,7 +240,8 @@ curl -s localhost:8787/api/club/presence -H 'content-type: application/json' -d 
 | `GET /.well-known/x402` | The paid resources and their current `accepts`, for x402 clients and agent directories |
 | `GET /openapi.json` | OpenAPI 3.1 description of the API |
 | `GET /llms.txt` | A plain-text guide for language models |
-| `GET /metrics` | Prometheus metrics: tips, settled and failed payments by reason, landed-but-uncollected payments, SSE clients, viewers, requests by route and status. Needs `Authorization: Bearer <CLUB_METRICS_TOKEN>` when that is set |
+| `GET /metrics` | Prometheus metrics: tips, settled and failed payments by reason, landed-but-uncollected payments, SSE clients, viewers, CSP reports by directive, requests by route and status. Needs `Authorization: Bearer <CLUB_METRICS_TOKEN>` when that is set |
+| `POST /api/csp-report` | Where browsers send Content-Security-Policy violation reports (`application/csp-report` or `application/reports+json`, up to 16 KiB). Answers `204`. See `CLUB_CSP` in [configuration](configuration.md#content-security-policy) |
 
 ```sh
 curl -s localhost:8787/api/health
