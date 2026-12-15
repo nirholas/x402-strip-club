@@ -47,6 +47,7 @@ import {
 	TubeGeometry,
 	Vector3,
 } from 'three';
+import { t } from './i18n.js';
 
 // ── Layout constants (metres) ────────────────────────────────────────────────
 // `along` runs sideways from the door's centre line, `out` runs from the wall
@@ -275,6 +276,19 @@ export function planDoorLine({ door, dir, count, floorAt, wallDistance, clearBet
 }
 
 // ── Pure conversation director ───────────────────────────────────────────────
+
+// Lines are written in English and translated when shown: the message key is
+// queue.<slug of the English> (src/i18n/en.js; tests/client/i18n.test.js checks
+// every line has one).
+export function queueLineKey(text) {
+	return `queue.${String(text).toLowerCase().replace(/\?/g, ' q ').replace(/[^a-z0-9$]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)}`;
+}
+
+function queueLine(text) {
+	const key = queueLineKey(text);
+	const out = t(key);
+	return out === key ? text : out;
+}
 
 // Two people, next to each other in the line. `a` is nearer the door.
 export const EXCHANGES = [
@@ -665,7 +679,7 @@ export class ClubDoorLine {
 			b = { el, body, until: 0, w: 160, h: 40 };
 			this.bubbles.set(member, b);
 		}
-		b.body.textContent = text;
+		b.body.textContent = queueLine(text);
 		b.until = this.time + seconds;
 		// Next frame, so the entry transition runs from the hidden state. Measure
 		// once here too: the per-frame pin must never force a layout.

@@ -6,11 +6,12 @@
 // It reuses the page's own markup (#club-poles, #club-tip-feed, #club-lb-rows)
 // and the same API, so a tip paid here dances on every 3D screen in the room.
 
-import { DANCES } from './club-dances.js';
+import { DANCES, danceName } from './club-dances.js';
 import { apiUrl, dancerName, getConfig, priceLabel } from './config.js';
 import { fromAtomics } from '../shared/money.js';
 import { showViewerCount } from './club-presence.js';
-import { DANCER_LOOKS } from './club-dancers.js';
+import { dancerBio } from './club-dancers.js';
+import { renderTemplate, t } from './i18n.js';
 
 const FEED_MAX = 20;
 
@@ -36,7 +37,7 @@ function setConnection(ok) {
 	const dot = document.getElementById('club-conn-dot');
 	const label = document.getElementById('club-conn-label');
 	if (dot) dot.classList.toggle('is-offline', !ok);
-	if (label) label.textContent = ok ? 'Connected' : 'Reconnecting…';
+	if (label) label.textContent = t(ok ? 'conn.connected' : 'conn.reconnecting');
 }
 
 function stripThreeD(reason) {
@@ -59,14 +60,11 @@ function stripThreeD(reason) {
 		notice.className = 'club-lite-notice';
 		notice.setAttribute('aria-labelledby', 'club-lite-title');
 		notice.innerHTML = `
-			<h2 id="club-lite-title">${reason === 'forced' ? 'The 2D club' : '3D is off in this browser'}</h2>
-			<p>${reason === 'forced'
-				? 'You opened the club without its 3D stage.'
-				: 'This browser could not start WebGL, so the stage is not drawn here.'} Everything else works:
-			pick a dancer, pick a routine and tip. Your tip plays on every 3D screen in the room and shows up in the live feed.</p>
-			<p class="club-lite-mode">${getConfig().payments === 'x402'
-				? `Tips are ${esc(priceLabel('tip'))} USDC on Solana, paid with x402.`
-				: 'Demo mode: tips are free and no real money moves.'}</p>`;
+			<h2 id="club-lite-title">${esc(t(reason === 'forced' ? 'lite.title.forced' : 'lite.title.noWebgl'))}</h2>
+			<p>${esc(t(reason === 'forced' ? 'lite.reason.forced' : 'lite.reason.noWebgl'))} ${esc(t('lite.body'))}</p>
+			<p class="club-lite-mode">${esc(getConfig().payments === 'x402'
+				? t('lite.mode.x402', { price: priceLabel('tip') })
+				: t('lite.mode.demo'))}</p>`;
 		stage.prepend(notice);
 	}
 }
@@ -85,16 +83,16 @@ function renderPoles(onTip) {
 			<div class="club-pole-head">
 				<div>
 					<span class="club-dancer-name">${esc(name)}</span>
-					<span class="club-dancer-bio">${esc(DANCER_LOOKS.find((d) => d.id === id)?.bio || '')}</span>
+					<span class="club-dancer-bio">${esc(dancerBio(id))}</span>
 				</div>
 			</div>
 			<label class="club-pole-style">
-				Style
-				<select class="club-pole-select" data-dancer="${id}" aria-label="Dance style for ${esc(name)}">
-					${DANCES.map((d) => `<option value="${d.key}">${esc(d.label)}</option>`).join('')}
+				${esc(t('pole.style'))}
+				<select class="club-pole-select" data-dancer="${id}" aria-label="${esc(t('hud.danceStyleFor', { name }))}">
+					${DANCES.map((d) => `<option value="${d.key}">${esc(danceName(d.key))}</option>`).join('')}
 				</select>
 			</label>
-			<button type="button" class="club-tip-btn" data-dancer="${id}" aria-label="Tip ${esc(name)} ${esc(priceLabel('tip'))} USDC">Tip ${esc(priceLabel('tip'))}</button>`;
+			<button type="button" class="club-tip-btn" data-dancer="${id}" aria-label="${esc(t('tip.ariaLabel', { name, price: priceLabel('tip') }))}">${esc(t('tip.button', { price: priceLabel('tip') }))}</button>`;
 		list.appendChild(card);
 	}
 	list.addEventListener('click', (e) => {
@@ -116,7 +114,7 @@ function renderTip(row, { live = false } = {}) {
 	}
 	feed.querySelector('.club-feed-empty')?.remove();
 	feed.querySelector('.tws-es')?.remove();
-	const who = row.payer ? `${row.payer.slice(0, 4)}…${row.payer.slice(-4)}` : 'someone';
+	const who = row.payer ? `${row.payer.slice(0, 4)}…${row.payer.slice(-4)}` : t('feed.someone');
 	const time = (() => {
 		const d = new Date(row.created_at ?? row.startsAt ?? Date.now());
 		return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -125,8 +123,14 @@ function renderTip(row, { live = false } = {}) {
 	el.className = 'club-tip-row' + (live ? ' is-live' : '');
 	el.innerHTML = `
 		<span class="club-tip-time">${esc(time)}</span>
-		<span class="club-tip-mid"><span class="club-tip-who">${esc(who)}</span> tipped ${esc(dancerName(row.dancer))} &rarr; ${esc(row.label ?? row.dance ?? 'dance')}</span>
+		<span class="club-tip-mid"></span>
 		<span class="club-tip-amt">${esc(usd(row.amount_atomics ?? row.amountAtomics))}</span>`;
+	const mid = el.querySelector('.club-tip-mid');
+	const whoEl = Object.assign(document.createElement('span'), { className: 'club-tip-who' });
+	whoEl.dataset.slot = 'who';
+	mid.append(whoEl);
+	renderTemplate(mid, t('feed.row'), { dancer: dancerName(row.dancer), dance: danceName(row.dance, row.label ?? row.dance ?? t('feed.dance')) });
+	whoEl.textContent = who;
 	feed.prepend(el);
 	for (const extra of Array.from(feed.children).slice(FEED_MAX)) extra.remove();
 }
@@ -138,10 +142,10 @@ async function loadTips() {
 		const { tips = [] } = await res.json();
 		for (const t of tips.slice().reverse()) renderTip(t);
 		const feed = document.getElementById('club-tip-feed');
-		if (feed && !feed.children.length) feed.innerHTML = '<div class="club-feed-empty">No tips yet. Be the first to tip a dancer!</div>';
+		if (feed && !feed.children.length) feed.innerHTML = `<div class="club-feed-empty">${esc(t('feed.empty'))}</div>`;
 	} catch {
 		const st = document.getElementById('club-feed-status');
-		if (st) { st.hidden = false; st.textContent = "Couldn't load tip history"; st.dataset.kind = 'error'; }
+		if (st) { st.hidden = false; st.textContent = t('feed.loadFailed'); st.dataset.kind = 'error'; }
 	}
 }
 
@@ -184,18 +188,18 @@ async function refreshLeaderboard() {
 		const { rows = [] } = await res.json();
 		if (seq !== lbSeq) return;
 		if (!rows.some((r) => BigInt(r.total_atomics || '0') > 0n)) {
-			rowsEl.innerHTML = '<div class="club-lb-empty">No tips in this window yet. Tip a dancer and take the top spot.</div>';
+			rowsEl.innerHTML = `<div class="club-lb-empty">${esc(t('lb.emptyWindow'))}</div>`;
 			return;
 		}
 		rowsEl.innerHTML = rows.map((r, i) => `
 			<div class="club-lb-row">
-				<span class="club-lb-rank${i < 3 ? ` is-${['gold', 'silver', 'bronze'][i]}` : ''}" aria-label="Rank ${i + 1}">${i + 1}</span>
+				<span class="club-lb-rank${i < 3 ? ` is-${['gold', 'silver', 'bronze'][i]}` : ''}" aria-label="${esc(t('lb.rank', { rank: i + 1 }))}">${i + 1}</span>
 				<span class="club-lb-name">${esc(dancerName(r.dancer))}</span>
 				<span class="club-lb-amt">${BigInt(r.total_atomics || '0') > 0n ? esc(usd(r.total_atomics)) : '—'}</span>
 				<span class="club-lb-tips" aria-label="${Number(r.tip_count) || 0} tips">${Number(r.tip_count) || 0}×</span>
 			</div>`).join('');
 	} catch {
-		if (seq === lbSeq) rowsEl.innerHTML = '<div class="club-lb-empty club-lb-error">The leaderboard is unavailable right now.</div>';
+		if (seq === lbSeq) rowsEl.innerHTML = `<div class="club-lb-empty club-lb-error">${esc(t('lb.unavailableNow'))}</div>`;
 	}
 }
 
@@ -221,26 +225,26 @@ async function tip({ dancer, dance, button }) {
 	// aria-busy rather than disabled: a disabled button drops keyboard focus,
 	// and the checkout hands focus back to this button when it closes.
 	button.setAttribute('aria-busy', 'true');
-	button.textContent = 'Paying…';
+	button.textContent = t('tip.paying');
 	try {
-		const style = DANCES.find((d) => d.key === dance)?.label || dance;
+		const style = danceName(dance, dance);
 		const out = await window.X402.pay({
 			endpoint: apiUrl(`/api/x402/dance-tip?dancer=${encodeURIComponent(dancer)}&dance=${encodeURIComponent(dance)}`),
 			merchant: getConfig().name,
-			action: `Tip ${dancerName(dancer)}: ${style}`,
+			action: t('tip.action', { dancer: dancerName(dancer), dance: style }),
 			autoConnect: true,
 			autoClose: true,
 		});
-		const t = out?.result;
-		if (!t?.ok) throw new Error(t?.message || 'The tip did not settle');
+		const res = out?.result;
+		if (!res?.ok) throw new Error(res?.message || t('tip.notSettled'));
 		renderTip({
-			ticket_id: t.ticketId, dancer: t.dancer, label: t.label, payer: t.payer,
-			amount_atomics: t.amountAtomics, created_at: t.startsAt,
+			ticket_id: res.ticketId, dancer: res.dancer, dance: res.dance, label: res.label, payer: res.payer,
+			amount_atomics: res.amountAtomics, created_at: res.startsAt,
 		}, { live: true });
-		setStatus(`${dancerName(t.dancer)} is dancing ${t.label} for you.`, 'ok');
+		setStatus(t('tip.dancingForYou', { dancer: dancerName(res.dancer), dance: danceName(res.dance, res.label) }), 'ok');
 		refreshLeaderboard();
 	} catch (err) {
-		if (err?.code !== 'cancelled') setStatus(err?.message || 'Tip failed', 'error');
+		if (err?.code !== 'cancelled') setStatus(err?.message || t('tip.failed'), 'error');
 	} finally {
 		button.removeAttribute('aria-busy');
 		button.textContent = label;

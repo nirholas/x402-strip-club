@@ -69,6 +69,7 @@ import { resolveClubVariant, listClubEntrances } from './club-variant.js';
 import { createRenderer } from './webgl-support.js';
 import { LENS } from './render/standards.js';
 import { assetUrl, localUrl, mapManifest } from './config.js';
+import { renderTemplate, t } from './i18n.js';
 
 const AVATAR_URL = assetUrl('/avatars/default.glb');
 const MANIFEST_URL = assetUrl('/animations/manifest.json');
@@ -160,7 +161,7 @@ function setLoaderProgress(which, e) {
 	if (which && e && e.total) loadFrac[which] = Math.min(1, e.loaded / e.total);
 	const pct = Math.round(((loadFrac.alley + loadFrac.avatar) / 2) * 100);
 	if (loaderBar) loaderBar.style.width = `${Math.max(4, pct)}%`;
-	if (loaderStatus && pct >= 100) loaderStatus.textContent = 'Step inside.';
+	if (loaderStatus && pct >= 100) loaderStatus.textContent = t('entrance.stepInside');
 }
 function hideLoader() {
 	const el = document.getElementById('club-loader');
@@ -528,7 +529,7 @@ async function start(canvasEl) {
 		camYaw = Math.atan2(path.dir.x, path.dir.z);
 		updateCamera(1);
 		setJourneyStep(venueIndex);
-		minimap.setVenue(env.box, path.door, SEQUENCE[venueIndex].name || 'Venue');
+		minimap.setVenue(env.box, path.door, SEQUENCE[venueIndex].labelKey ? t(SEQUENCE[venueIndex].labelKey) : SEQUENCE[venueIndex].name || t('venue.fallback'));
 	}
 
 	// ── Input ──────────────────────────────────────────────────────────────
@@ -668,8 +669,8 @@ async function start(canvasEl) {
 		}
 		releaseControls();
 		const agent = await openAgentPicker({
-			title: 'Choose your 3D agent',
-			ctaLabel: 'Walk in as this agent',
+			title: t('entrance.picker.title'),
+			ctaLabel: t('entrance.picker.cta'),
 		});
 		if (!agent) return;
 		const url = agent.avatar_model_url || '';
@@ -680,7 +681,7 @@ async function start(canvasEl) {
 		// Register the pick in the quick-switch dropdown (deduped) so it can be
 		// re-selected without reopening the modal, then swap onto it live.
 		if (!agentList.some((a) => a.url === url)) {
-			agentList = [...agentList, { key: `agent-${agent.id}`, name: agent.name || 'Agent', url }];
+			agentList = [...agentList, { key: `agent-${agent.id}`, name: agent.name || t('entrance.agent'), url }];
 			renderAgentOptions(agentList);
 		}
 		await swapAvatarTo(url);
@@ -697,7 +698,7 @@ async function start(canvasEl) {
 			seen.add(a.url);
 			const o = document.createElement('option');
 			o.value = a.url;
-			o.textContent = a.name || 'Agent';
+			o.textContent = a.name || t('entrance.agent');
 			opts.push(o);
 		}
 		agentSelect.replaceChildren(...opts);
@@ -713,7 +714,7 @@ async function start(canvasEl) {
 			const items = Array.isArray(data?.items) ? data.items : [];
 			const extra = items
 				.filter((it) => it?.glbUrl && it.has3d !== false && it.kind === 'avatar')
-				.map((it) => ({ key: `gallery-${it.avatarId}`, name: it.name || 'Avatar', url: it.glbUrl }));
+				.map((it) => ({ key: `gallery-${it.avatarId}`, name: it.name || t('page.avatar'), url: it.glbUrl }));
 			if (!extra.length) return;
 			agentList = [...BUNDLED_AGENTS, ...extra];
 			renderAgentOptions(agentList);
@@ -767,7 +768,7 @@ async function start(canvasEl) {
 				avatar = prevAvatar;
 				if (agentSelect) agentSelect.value = currentAvatarUrl;
 				log.warn(`[club-entrance] "${url}" can't be retargeted — keeping the current rig`);
-				flashHint("That avatar can't dance our moves — keeping your current one.");
+				flashHint(t('entrance.avatarIncompatible'));
 				return false;
 			}
 			// Committed: the new rig drives. Now it's safe to drop the old one.
@@ -789,7 +790,7 @@ async function start(canvasEl) {
 				} catch (e2) { log.warn('[club-entrance] rollback after swap failure also failed', e2); }
 			}
 			if (agentSelect) agentSelect.value = currentAvatarUrl; // keep the working rig selected
-			flashHint("Couldn't load that avatar — keeping your current one.");
+			flashHint(t('entrance.avatarFailed'));
 			return false;
 		} finally {
 			swappingAgent = false;
@@ -821,17 +822,15 @@ async function start(canvasEl) {
 	// the cover, the final place opens the stage, the rest just lead onward.
 	const isFinalVenue = () => venueIndex >= SEQUENCE.length - 1;
 	function doorLabel() {
-		if (currentCover) return 'Enter the club';
-		if (isFinalVenue()) return 'Enter the stage';
-		return 'Keep going';
+		if (currentCover) return t('entrance.prompt.enterClub');
+		if (isFinalVenue()) return t('entrance.prompt.enterStage');
+		return t('entrance.prompt.keepGoing');
 	}
 	function setHint() {
 		if (!hintEl) return;
-		const tail = currentCover ? 'walk to the door to enter'
-			: isFinalVenue() ? 'walk to the doors at the end' : 'walk to the far end to keep going';
-		hintEl.textContent = isTouch
-			? `Drag to move and look · ${tail}`
-			: `WASD / arrows to move · drag to look · ${tail}`;
+		const tail = t(currentCover ? 'entrance.hint.door'
+			: isFinalVenue() ? 'entrance.hint.final' : 'entrance.hint.onward');
+		hintEl.textContent = t(isTouch ? 'entrance.hint.touch' : 'entrance.hint.keys', { tail });
 	}
 	// Briefly override the controls hint with a transient message (e.g. a rejected
 	// avatar swap), then restore the normal movement hint. Self-cancelling so
@@ -847,7 +846,9 @@ async function start(canvasEl) {
 	function setPromptLabel() {
 		if (!promptEl) return;
 		const label = doorLabel();
-		promptEl.innerHTML = `${label} <kbd>E</kbd>`;
+		const kbd = document.createElement('kbd');
+		kbd.textContent = 'E';
+		promptEl.replaceChildren(`${label} `, kbd);
 		promptEl.setAttribute('aria-label', label);
 	}
 
@@ -1243,7 +1244,7 @@ function setupEntranceSwitch(variant) {
 		const a = document.createElement('a');
 		a.className = 'club-entrance-link';
 		a.href = entrance.path;
-		a.textContent = entrance.label;
+		a.textContent = entrance.labelKey ? t(entrance.labelKey) : entrance.label;
 		if (entrance.key === variant.key) a.setAttribute('aria-current', 'page');
 		return a;
 	}));
@@ -1264,14 +1265,9 @@ function setVenueCredit(credit) {
 		a.textContent = text;
 		return a;
 	};
-	el.append(
-		'3D alley: ',
-		link(credit.sourceUrl, `"${credit.title}"`),
-		' by ',
-		link(credit.authorUrl, credit.author),
-		', ',
-		link(credit.licenseUrl, credit.license),
-	);
+	// The links go in first so the translated sentence reuses them in order.
+	el.append(link(credit.sourceUrl, ''), link(credit.authorUrl, ''), link(credit.licenseUrl, ''));
+	renderTemplate(el, t('entrance.credit'), { title: credit.title, author: credit.author, license: credit.license });
 	el.classList.add('is-visible');
 }
 function toggle(id, v) {

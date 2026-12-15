@@ -11,8 +11,12 @@ describe('club.js escapes dynamic HTML', () => {
 	it('escapes the tip feed row (payer, dancer, routine, time, amount)', () => {
 		const start = src.indexOf('function renderTipRow');
 		const body = src.slice(start, src.indexOf('\n}\n', start));
+		expect(body).toContain('${escapeText(time)}');
+		// Payer, dancer and routine go in as DOM text: textContent, and the
+		// translated sentence's vars, which renderTemplate makes text nodes.
+		expect(body).toContain('.textContent = who;');
+		expect(body).toContain("renderTemplate(mid, t(rowLike.agent ? 'feed.rowAgent' : 'feed.row'), { dancer: dancerName, dance: safeLabel });");
 		for (const v of ['who', 'dancerName', 'safeLabel', 'time']) {
-			expect(body, v).toContain(`\${escapeText(${v})}`);
 			expect(body, v).not.toMatch(new RegExp(`\\$\\{${v}\\}`));
 		}
 	});

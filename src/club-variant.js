@@ -23,10 +23,12 @@
 //             its real height or the avatar reads as a giant.
 //   fallback  venue mounted instead when this one cannot be loaded, so a missing
 //             or failed asset never strands the visitor outside the door
+//   labelKey  message key for the name shown in the UI (src/i18n/en.js)
 //   credit    attribution a licence requires us to show while the venue is on screen
 
 const NEON_ALLEY = {
 	name: 'Alley',
+	labelKey: 'venue.alley',
 	url: '/club/venue/alleyway.glb',
 	cover: true,
 	door: true,
@@ -41,6 +43,7 @@ const NEON_ALLEY = {
 };
 const GALLERY = {
 	name: 'Gallery',
+	labelKey: 'venue.gallery',
 	url: '/club/venue/tour.glb',
 	cover: false,
 	door: false,
@@ -55,7 +58,7 @@ const GALLERY = {
 };
 // The procedural club room (scripts/build-club-venue.mjs, CC0), mounted as the
 // last step of the walk-in so the journey ends in a venue this project owns outright.
-const CLUB_FLOOR = { name: 'Club floor', url: '/club/venue/club-venue.glb', cover: false, door: false };
+const CLUB_FLOOR = { name: 'Club floor', labelKey: 'venue.clubFloor', url: '/club/venue/club-venue.glb', cover: false, door: false };
 
 export const DEFAULT_CLUB_VARIANT = 'club';
 
@@ -64,6 +67,7 @@ export const CLUB_VARIANTS = {
 		key: 'club',
 		path: '/club',
 		label: 'Neon alley',
+		labelKey: 'venue.neonAlley',
 		sequence: [NEON_ALLEY, GALLERY, CLUB_FLOOR],
 	},
 };

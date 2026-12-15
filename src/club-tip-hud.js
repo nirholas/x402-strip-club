@@ -11,6 +11,8 @@
 // is left, read from the station each frame (no timers of its own).
 
 import { priceLabel } from './config.js';
+import { t } from './i18n.js';
+import { danceName } from './club-dances.js';
 import { Raycaster, Vector2, Vector3 } from 'three';
 import { shortAddress } from './shared/address.js';
 
@@ -232,16 +234,16 @@ export class ClubTipHud {
 		el.innerHTML = `
 			<div class="club-tag-bar">
 				<button type="button" class="club-tag-name" aria-expanded="false" aria-controls="${trayId}"
-					aria-label="Choose ${escapeHtml(name)}'s dance">
+					aria-label="${escapeHtml(t('hud.chooseDance', { name }))}">
 					<span class="club-tag-who">${escapeHtml(name)}</span>
 					<span class="club-tag-style"></span>
 					<svg class="club-tag-caret" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
 				</button>
-				<button type="button" class="club-tag-tip" disabled aria-disabled="true">Tip ${escapeHtml(priceLabel('tip'))}</button>
+				<button type="button" class="club-tag-tip" disabled aria-disabled="true">${escapeHtml(t('tip.button', { price: priceLabel('tip') }))}</button>
 			</div>
 			<div class="club-tag-live" aria-live="polite"></div>
-			<div class="club-tag-tray" id="${trayId}" role="group" aria-label="Dance style for ${escapeHtml(name)}" hidden>
-				${this.dances.map((d) => `<button type="button" class="club-tag-chip" data-dance="${escapeHtml(d.key)}" aria-pressed="false">${escapeHtml(d.label)}</button>`).join('')}
+			<div class="club-tag-tray" id="${trayId}" role="group" aria-label="${escapeHtml(t('hud.danceStyleFor', { name }))}" hidden>
+				${this.dances.map((d) => `<button type="button" class="club-tag-chip" data-dance="${escapeHtml(d.key)}" aria-pressed="false">${escapeHtml(danceName(d.key, d.label))}</button>`).join('')}
 			</div>
 		`;
 		this.layer.appendChild(el);
@@ -311,14 +313,16 @@ export class ClubTipHud {
 			const off = state === 'off' || state === 'local' || state === 'pending';
 			tag.tip.disabled = off;
 			tag.tip.setAttribute('aria-disabled', off ? 'true' : 'false');
-			if (state === 'ready' || state === 'off') tag.tip.textContent = `Tip ${priceLabel('tip')}`;
-			else if (state === 'local') tag.tip.textContent = 'Your dance';
+			if (state === 'ready' || state === 'off') tag.tip.textContent = t('tip.button', { price: priceLabel('tip') });
+			else if (state === 'local') tag.tip.textContent = t('hud.yourDance');
 		}
 		let live = '';
 		if (st.performing && st.activeTicket) {
 			const left = Math.max(0, Math.ceil((st.activeUntil - Date.now()) / 1000));
-			const who = st.activeTicket.local ? 'you' : shortWallet(st.activeTicket.payer);
-			live = `${st.activeTicket.label || 'Dancing'} for ${who} · ${left}s`;
+			const dance = st.activeTicket.label || t('hud.dancing');
+			live = st.activeTicket.local
+				? t('hud.liveForYou', { dance, seconds: left })
+				: t('hud.liveFor', { dance, who: shortWallet(st.activeTicket.payer), seconds: left });
 		}
 		if (live !== tag.liveText) {
 			tag.liveText = live;

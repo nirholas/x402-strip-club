@@ -36,7 +36,7 @@
 		<link rel="preconnect" href="https://three.ws" crossorigin />
 	</head>
 	<body>
-		<a href="#club-stage" class="club-skip-link" id="club-skip-link">Skip to stage</a>
+		<a href="#club-stage" class="club-skip-link" id="club-skip-link" data-i18n="page.skip">Skip to stage</a>
 
 		<noscript>
 			<style>
@@ -84,46 +84,46 @@
 			<div class="club-loader-inner">
 				<div class="club-loader-kicker">x402 · Solana · USDC</div>
 				<p class="club-loader-title">x402 <span>Strip Club</span></p>
-				<p class="club-loader-tagline">Step into the alley and walk in. Tip a dancer and she takes the pole.</p>
+				<p class="club-loader-tagline" data-i18n="page.loader.tagline">Step into the alley and walk in. Tip a dancer and she takes the pole.</p>
 				<div class="club-loader-track"><div id="club-loader-bar" class="club-loader-bar"></div></div>
-				<div id="club-loader-status" class="club-loader-status">Loading the night…</div>
+				<div id="club-loader-status" class="club-loader-status" data-i18n="page.loader.status">Loading the night…</div>
 			</div>
 		</div>
 
 		<!-- Walk-in HUD (toggled by src/club-entrance.js). -->
-		<nav id="club-journey" class="club-journey" aria-label="Walk-in progress">
+		<nav id="club-journey" class="club-journey" aria-label="Walk-in progress" data-i18n-attrs="aria-label:page.journey.label">
 			<ol class="club-journey-steps">
-				<li class="club-journey-step" data-step="0"><span class="cj-dot"></span><span class="cj-label">Alley</span></li>
-				<li class="club-journey-step" data-step="1"><span class="cj-dot"></span><span class="cj-label">Gallery</span></li>
-				<li class="club-journey-step" data-step="2"><span class="cj-dot"></span><span class="cj-label">Clubhouse</span></li>
-				<li class="club-journey-step" data-step="3"><span class="cj-dot"></span><span class="cj-label">Stage</span></li>
+				<li class="club-journey-step" data-step="0"><span class="cj-dot"></span><span class="cj-label" data-i18n="venue.alley">Alley</span></li>
+				<li class="club-journey-step" data-step="1"><span class="cj-dot"></span><span class="cj-label" data-i18n="venue.gallery">Gallery</span></li>
+				<li class="club-journey-step" data-step="2"><span class="cj-dot"></span><span class="cj-label" data-i18n="venue.clubhouse">Clubhouse</span></li>
+				<li class="club-journey-step" data-step="3"><span class="cj-dot"></span><span class="cj-label" data-i18n="venue.stage">Stage</span></li>
 			</ol>
 		</nav>
 		<div id="club-agent-switch" class="club-agent-switch">
-			<label class="club-agent-label" for="club-agent-select">Avatar</label>
+			<label class="club-agent-label" for="club-agent-select" data-i18n="page.avatar">Avatar</label>
 			<select id="club-agent-select" class="club-agent-select">
-				<option value="">Loading…</option>
+				<option value="" data-i18n="common.loading">Loading…</option>
 			</select>
-			<button id="club-agent-browse" type="button" class="club-agent-browse" aria-label="Browse all 3D avatars">
+			<button id="club-agent-browse" type="button" class="club-agent-browse" aria-label="Browse all 3D avatars" data-i18n-attrs="aria-label:page.avatar.browseLabel">
 				<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
-				Browse
+				<span data-i18n="page.avatar.browse">Browse</span>
 			</button>
 		</div>
 		<p id="club-venue-credit" class="club-venue-credit"></p>
 		<div id="club-minimap" class="club-minimap" aria-hidden="true">
 			<div class="club-minimap-head">
-				<span id="club-minimap-label" class="club-minimap-label">Alley</span>
-				<span class="club-minimap-tag">You · Door</span>
+				<span id="club-minimap-label" class="club-minimap-label" data-i18n="venue.alley">Alley</span>
+				<span class="club-minimap-tag" data-i18n="page.minimap.tag">You · Door</span>
 			</div>
 			<canvas id="club-minimap-canvas" class="club-minimap-canvas"></canvas>
 		</div>
 		<div id="club-controls-hint" class="club-controls-hint" role="status" aria-live="polite"></div>
-		<button id="club-door-prompt" type="button" class="club-door-prompt" aria-label="Enter the club">
+		<button id="club-door-prompt" type="button" class="club-door-prompt" aria-label="Enter the club" data-i18n="page.prompt.enter" data-i18n-attrs="aria-label:entrance.prompt.enterClub">
 			Enter the club <kbd>E</kbd>
 		</button>
 		<!-- The bouncer's speech bubble (src/club-bouncer.js pins it over his head). -->
 		<div id="club-bouncer-bubble" class="club-bouncer-bubble" role="status" aria-live="polite">
-			<span class="club-bouncer-name">Bouncer</span>
+			<span class="club-bouncer-name" data-i18n="page.bouncer">Bouncer</span>
 			<span class="club-bouncer-line"></span>
 		</div>
 		<div id="club-joystick" class="club-joystick" aria-hidden="true">
@@ -140,35 +140,35 @@
 				</div>
 
 				<div class="club-door-state is-queue">
-					<p class="club-door-eyebrow">At the door</p>
+					<p class="club-door-eyebrow" data-i18n="page.door.eyebrow">At the door</p>
 					<h2 id="club-door-title" class="club-door-title" data-club-name>x402 Strip Club</h2>
-					<p class="club-door-copy">
+					<p class="club-door-copy" data-i18n="page.door.copy">
 						There's a cover tonight: <b><span data-price="cover">$0.01</span> USDC</b>. Pay it and the rope drops.
 					</p>
-					<button type="button" id="club-door-pay" class="club-door-pay">Pay cover · <span data-price="cover">$0.01</span> to enter</button>
+					<button type="button" id="club-door-pay" class="club-door-pay" data-i18n="page.door.pay">Pay cover · <span data-price="cover">$0.01</span> to enter</button>
 					<p class="club-door-msg" id="club-door-msg" role="alert" hidden></p>
-					<p class="club-door-fine">Settled on-chain via <b>x402</b> on Solana. One cover gets you in for the night.</p>
-					<button type="button" id="club-door-back" class="club-door-back">← Back to the alley</button>
+					<p class="club-door-fine" data-i18n="page.door.fine">Settled on-chain via <b>x402</b> on Solana. One cover gets you in for the night.</p>
+					<button type="button" id="club-door-back" class="club-door-back" data-i18n="page.door.back">← Back to the alley</button>
 				</div>
 
 				<div class="club-door-state is-checking">
 					<div class="club-door-spinner" aria-hidden="true"></div>
-					<p class="club-door-eyebrow">At the door</p>
-					<h2 class="club-door-title">Checking the list…</h2>
-					<p class="club-door-copy">The bouncer is reading your pass.</p>
+					<p class="club-door-eyebrow" data-i18n="page.door.eyebrow">At the door</p>
+					<h2 class="club-door-title" data-i18n="page.door.checking">Checking the list…</h2>
+					<p class="club-door-copy" data-i18n="page.door.checkingCopy">The bouncer is reading your pass.</p>
 				</div>
 
 				<div class="club-door-state is-admitted" role="status" aria-live="polite">
 					<div class="club-door-result-icon" aria-hidden="true">🎟️</div>
-					<h2 class="club-door-title">You're in</h2>
+					<h2 class="club-door-title" data-i18n="page.door.admitted">You're in</h2>
 					<p class="club-door-tier" id="club-door-tier"></p>
 				</div>
 
 				<div class="club-door-state is-denied" role="status" aria-live="polite">
 					<div class="club-door-result-icon" aria-hidden="true">🚫</div>
-					<h2 class="club-door-title">Not tonight</h2>
-					<p class="club-door-reason" id="club-door-reason">Not on the list tonight.</p>
-					<button type="button" id="club-door-denied-back" class="club-door-back club-door-denied-back">← Back to the alley</button>
+					<h2 class="club-door-title" data-i18n="page.door.denied">Not tonight</h2>
+					<p class="club-door-reason" id="club-door-reason" data-i18n="gate.denied">Not on the list tonight.</p>
+					<button type="button" id="club-door-denied-back" class="club-door-back club-door-denied-back" data-i18n="page.door.back">← Back to the alley</button>
 				</div>
 			</div>
 		</div>
@@ -180,45 +180,45 @@
 					<h1 class="club-top-title" data-club-name>x402 Strip Club</h1>
 				</div>
 				<span class="sep" aria-hidden="true"></span>
-				<span class="tagline">tip in USDC · she dances</span>
+				<span class="tagline" data-i18n="page.tagline">tip in USDC · she dances</span>
 				<span class="spacer"></span>
-				<span class="club-pill"><span data-price="tip">$0.001</span> / dance</span>
+				<span class="club-pill" data-i18n="page.perDance"><span data-price="tip">$0.001</span> / dance</span>
 				<span class="club-pill club-pill-blue" id="club-mode-pill">x402 · Solana</span>
-				<a class="club-pill" href="https://github.com/nirholas/x402-strip-club" rel="noopener" title="Source code on GitHub">Source</a>
-				<button id="club-audio-toggle" type="button" class="club-pill club-pill-toggle" aria-pressed="false" title="Toggle club audio (mute)">🔊 Audio on</button>
-				<button id="club-spatial-toggle" type="button" class="club-pill club-pill-toggle club-pill-8d" aria-pressed="false" title="8D audio: orbits the sound around your head (headphones recommended)">🎧 8D off</button>
+				<a class="club-pill" href="https://github.com/nirholas/x402-strip-club" rel="noopener" title="Source code on GitHub" data-i18n="page.source" data-i18n-attrs="title:page.sourceTitle">Source</a>
+				<button id="club-audio-toggle" type="button" class="club-pill club-pill-toggle" aria-pressed="false" title="Toggle club audio (mute)" data-i18n="audio.on" data-i18n-attrs="title:page.audioTitle">🔊 Audio on</button>
+				<button id="club-spatial-toggle" type="button" class="club-pill club-pill-toggle club-pill-8d" aria-pressed="false" title="8D audio: orbits the sound around your head (headphones recommended)" data-i18n="audio.8dOff" data-i18n-attrs="title:page.8dTitle">🎧 8D off</button>
 			</header>
 
 			<!-- tabindex="-1" makes the stage a real focus target for the skip link
 			     and for src/club-gate.js, which focuses it when the rope drops. -->
-			<main id="club-stage" tabindex="-1" aria-label="Stage">
-				<canvas id="club-canvas" aria-label="3D view of the stage with three dancers at their poles" role="img"></canvas>
-				<div id="club-status" role="status" aria-live="polite" hidden>Loading…</div>
+			<main id="club-stage" tabindex="-1" aria-label="Stage" data-i18n-attrs="aria-label:venue.stage">
+				<canvas id="club-canvas" aria-label="3D view of the stage with three dancers at their poles" role="img" data-i18n-attrs="aria-label:page.canvasLabel"></canvas>
+				<div id="club-status" role="status" aria-live="polite" hidden data-i18n="common.loading">Loading…</div>
 			</main>
 
 			<div id="club-presence" class="club-presence">
 				<span class="club-presence-dot" aria-hidden="true"></span>
-				<span id="club-viewer-count">1</span> watching
-				<div class="club-reactions" id="club-reactions" role="group" aria-label="Reactions">
-					<button type="button" class="club-react-btn" data-react="fire" title="Fire" aria-label="Send fire">🔥</button>
-					<button type="button" class="club-react-btn" data-react="heart" title="Love" aria-label="Send love">❤️</button>
-					<button type="button" class="club-react-btn" data-react="money" title="Money" aria-label="Send money">💰</button>
-					<button type="button" class="club-react-btn" data-react="clap" title="Clap" aria-label="Send applause">👏</button>
+				<span data-i18n="presence.watching"><span id="club-viewer-count" data-slot="count">1</span> watching</span>
+				<div class="club-reactions" id="club-reactions" role="group" aria-label="Reactions" data-i18n-attrs="aria-label:page.reactions">
+					<button type="button" class="club-react-btn" data-react="fire" title="Fire" aria-label="Send fire" data-i18n-attrs="title:page.react.fire;aria-label:page.react.fireLabel">🔥</button>
+					<button type="button" class="club-react-btn" data-react="heart" title="Love" aria-label="Send love" data-i18n-attrs="title:page.react.heart;aria-label:page.react.heartLabel">❤️</button>
+					<button type="button" class="club-react-btn" data-react="money" title="Money" aria-label="Send money" data-i18n-attrs="title:page.react.money;aria-label:page.react.moneyLabel">💰</button>
+					<button type="button" class="club-react-btn" data-react="clap" title="Clap" aria-label="Send applause" data-i18n-attrs="title:page.react.clap;aria-label:page.react.clapLabel">👏</button>
 				</div>
 			</div>
 			<div id="club-reaction-canvas" class="club-reaction-canvas" aria-hidden="true"></div>
 			<!-- Tip tags over each dancer, pinned by src/club-tip-hud.js. -->
-			<div id="club-tags" class="club-tags is-hidden" role="group" aria-label="Dancers on stage"></div>
+			<div id="club-tags" class="club-tags is-hidden" role="group" aria-label="Dancers on stage" data-i18n-attrs="aria-label:page.tagsLabel"></div>
 
-			<aside id="club-right" aria-label="Club controls and information">
-				<button id="club-sheet-handle" type="button" aria-label="Expand or collapse panel" aria-controls="club-right" aria-expanded="false"></button>
+			<aside id="club-right" aria-label="Club controls and information" data-i18n-attrs="aria-label:page.panelLabel">
+				<button id="club-sheet-handle" type="button" aria-label="Expand or collapse panel" data-i18n-attrs="aria-label:page.sheetHandle" aria-controls="club-right" aria-expanded="false"></button>
 
 				<div class="club-neon-title" aria-hidden="true">Strip Club</div>
 				<div class="club-neon-subtitle" aria-hidden="true">x402</div>
 
 				<section class="club-section" aria-labelledby="club-howto-heading">
-					<h2 id="club-howto-heading">How it works</h2>
-					<p class="club-intro">
+					<h2 id="club-howto-heading" data-i18n="page.howto.heading">How it works</h2>
+					<p class="club-intro" data-i18n="page.howto.body">
 						Three poles, three dancers: Nyx, Ari and Sable. Pick a pole, pick a style, hit
 						<b>Tip</b>. Your wallet signs a <b><span data-price="tip">$0.001</span> USDC</b> x402 payment,
 						the server settles it on Solana, and she takes the pole for everyone in the room.
@@ -227,30 +227,30 @@
 				</section>
 
 				<section class="club-section" aria-labelledby="club-poles-heading">
-					<h2 id="club-poles-heading">Poles</h2>
+					<h2 id="club-poles-heading" data-i18n="page.poles.heading">Poles</h2>
 					<div id="club-poles" role="list" aria-labelledby="club-poles-heading"></div>
 					<label class="club-toggle" for="club-auto-follow">
 						<input type="checkbox" id="club-auto-follow" />
-						<span>Auto-follow tips (orbit cam during dance)</span>
+						<span data-i18n="page.poles.autoFollow">Auto-follow tips (orbit cam during dance)</span>
 					</label>
 					<label class="club-toggle" for="club-power-saver">
 						<input type="checkbox" id="club-power-saver" />
-						<span>Power saver (30fps, lighter effects)</span>
+						<span data-i18n="page.poles.powerSaver">Power saver (30fps, lighter effects)</span>
 					</label>
-					<p class="club-hint">Shortcuts: <kbd>1</kbd>-<kbd>3</kbd> VIP, <kbd>0</kbd> overhead, <kbd>Esc</kbd> free camera</p>
+					<p class="club-hint" data-i18n="page.poles.shortcuts">Shortcuts: <kbd>1</kbd>-<kbd>3</kbd> VIP, <kbd>0</kbd> overhead, <kbd>Esc</kbd> free camera</p>
 				</section>
 
 				<section class="club-section" aria-labelledby="club-lb-heading">
 					<details class="club-lb-details" id="club-lb-details">
-						<summary>Leaderboard</summary>
-						<h2 id="club-lb-heading">Leaderboard</h2>
-						<div class="club-lb-tabs" role="tablist" aria-label="Leaderboard time window">
+						<summary data-i18n="page.lb.heading">Leaderboard</summary>
+						<h2 id="club-lb-heading" data-i18n="page.lb.heading">Leaderboard</h2>
+						<div class="club-lb-tabs" role="tablist" aria-label="Leaderboard time window" data-i18n-attrs="aria-label:page.lb.tabsLabel">
 							<button type="button" class="club-lb-tab is-active" data-window="day" role="tab" aria-selected="true" aria-controls="club-lb-rows">24h</button>
 							<button type="button" class="club-lb-tab" data-window="hour" role="tab" aria-selected="false" aria-controls="club-lb-rows">1h</button>
-							<button type="button" class="club-lb-tab" data-window="all" role="tab" aria-selected="false" aria-controls="club-lb-rows">All</button>
+							<button type="button" class="club-lb-tab" data-window="all" role="tab" aria-selected="false" aria-controls="club-lb-rows" data-i18n="page.lb.all">All</button>
 						</div>
 						<div id="club-lb-rows" role="tabpanel" aria-labelledby="club-lb-heading">
-							<div class="club-lb-skeleton" aria-label="Loading leaderboard"></div>
+							<div class="club-lb-skeleton" aria-label="Loading leaderboard" data-i18n-attrs="aria-label:lb.loading"></div>
 							<div class="club-lb-skeleton" style="opacity:0.7"></div>
 							<div class="club-lb-skeleton" style="opacity:0.4"></div>
 						</div>
@@ -259,22 +259,22 @@
 
 				<section class="club-section" aria-labelledby="club-feed-heading">
 					<div class="club-feed-head">
-						<h2 id="club-feed-heading">Live tips</h2>
+						<h2 id="club-feed-heading" data-i18n="page.feed.heading">Live tips</h2>
 						<span id="club-feed-status" class="club-feed-status" hidden></span>
 					</div>
 					<div id="club-tip-feed" role="log" aria-live="polite" aria-labelledby="club-feed-heading">
-						<div class="club-feed-empty">No tips yet. Be the first to tip a dancer!</div>
+						<div class="club-feed-empty" data-i18n="feed.empty">No tips yet. Be the first to tip a dancer!</div>
 					</div>
 				</section>
 
 				<section class="club-section club-agents" aria-labelledby="club-agents-heading">
-					<h2 id="club-agents-heading">For agents</h2>
-					<!--server-only--><p class="club-intro">
+					<h2 id="club-agents-heading" data-i18n="page.agents.heading">For agents</h2>
+					<!--server-only--><p class="club-intro" data-i18n="page.agents.server">
 						Tips are plain HTTP. <code>GET api/x402/dance-tip?dancer=1&amp;dance=hiphop</code>
 						answers <code>402</code> with x402 payment requirements; any Solana x402 client can pay it.
 						See <a href=".well-known/x402">.well-known/x402</a>, <a href="llms.txt">llms.txt</a> or the
 						<a href="https://github.com/nirholas/x402-strip-club">source</a>.
-					</p><!--/server-only--><!--static-only--><p class="club-intro">
+					</p><!--/server-only--><!--static-only--><p class="club-intro" data-i18n="page.agents.static">
 						This static demo runs its API inside the page. On a self-hosted club every tip is plain HTTP
 						that any x402 client can pay: <code>GET api/x402/dance-tip?dancer=1&amp;dance=hiphop</code>.
 						Read <a href="llms.txt">llms.txt</a> or the <a href="https://github.com/nirholas/x402-strip-club">source</a>.
@@ -282,14 +282,14 @@
 				</section>
 			</aside>
 
-			<div class="club-status-bar" role="status" aria-label="Club status">
+			<div class="club-status-bar" role="status" aria-label="Club status" data-i18n-attrs="aria-label:page.statusBar">
 				<div class="club-status-bar-left">
 					<span class="club-conn-dot" id="club-conn-dot" aria-hidden="true"></span>
-					<span id="club-conn-label">Connected</span>
+					<span id="club-conn-label" data-i18n="conn.connected">Connected</span>
 				</div>
 				<div class="club-status-bar-right">
 					<span id="club-clock"></span>
-					<span id="club-viewer-bar-count">1 watching</span>
+					<span id="club-viewer-bar-count" data-i18n="presence.watching"><span data-slot="count">1</span> watching</span>
 				</div>
 			</div>
 		</div>
@@ -300,10 +300,10 @@
 			<div class="club-pick-modal" role="dialog" aria-modal="true" aria-labelledby="club-pick-title">
 				<div class="club-pick-head">
 					<div>
-						<h3 id="club-pick-title">Choose an avatar</h3>
-						<p id="club-pick-sub">Pick who dances on this pole. Swaps live on stage.</p>
+						<h3 id="club-pick-title" data-i18n="page.picker.title">Choose an avatar</h3>
+						<p id="club-pick-sub" data-i18n="page.picker.sub">Pick who dances on this pole. Swaps live on stage.</p>
 					</div>
-					<button type="button" class="club-pick-x" id="club-pick-close" aria-label="Close avatar picker">
+					<button type="button" class="club-pick-x" id="club-pick-close" aria-label="Close avatar picker" data-i18n-attrs="aria-label:page.picker.close">
 						<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>
 					</button>
 				</div>

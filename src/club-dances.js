@@ -10,6 +10,8 @@
 // present in public/club/audio/), map its audio in src/club-audio.js
 // TRACK_BY_DANCE, then add the row here.
 
+import { t } from './i18n.js';
+
 export const DANCES = [
 	{ key: 'twerk', label: 'Pole Twerk' },
 	{ key: 'rumba', label: 'Rumba' },
@@ -28,4 +30,15 @@ export const DANCE_KEYS = DANCES.map((d) => d.key);
 /** Menu label for a style key, or the key itself when it is not offered. */
 export function danceLabel(key) {
 	return DANCES.find((d) => d.key === key)?.label ?? String(key ?? '');
+}
+
+/**
+ * The name shown in the UI: `label` above is the protocol label (the server
+ * puts it on settled tips, so it stays English); this is its translation
+ * (dance.<key> in src/i18n/), else `fallback`, else the English label.
+ */
+export function danceName(key, fallback) {
+	const id = `dance.${key}`;
+	const name = t(id);
+	return name === id ? fallback ?? danceLabel(key) : name;
 }
