@@ -98,7 +98,7 @@ Create a keypair file:
 node --input-type=module -e "
 import { Keypair } from '@solana/web3.js';
 import { writeFileSync } from 'node:fs';
-const kp = Keypair.generate();
+const kp = await Keypair.generate();
 writeFileSync('fee-payer.json', JSON.stringify([...kp.secretKey]), { mode: 0o600 });
 console.log(kp.publicKey.toBase58());
 "

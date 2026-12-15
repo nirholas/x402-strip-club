@@ -8,8 +8,7 @@ the club sells.
 ## Before you start
 
 - Tutorial 2 done: the club runs in x402 mode on devnet.
-- `npm install` has run (the example uses `@solana/web3.js` and `@solana/spl-token`
-  from the project).
+- `npm install` has run (the example uses `@solana/web3.js` from the project).
 
 ## Step 1: give the agent a wallet
 
@@ -19,7 +18,7 @@ Agents should have their own wallet with a small balance, never your main one.
 node --input-type=module -e "
 import { Keypair } from '@solana/web3.js';
 import { writeFileSync } from 'node:fs';
-const kp = Keypair.generate();
+const kp = await Keypair.generate();
 writeFileSync('agent.json', JSON.stringify([...kp.secretKey]), { mode: 0o600 });
 console.log(kp.publicKey.toBase58());
 "

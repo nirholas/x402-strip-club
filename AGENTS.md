@@ -68,8 +68,10 @@ docs, run `npm run build:llms` so `llms-full.txt` stays in sync.
 - **Style.** ES modules, tabs, single quotes, Node 22+ (developed on Node 26).
   Comments explain why, not what.
 - **No new runtime dependencies.** The server and the MCP server use only
-  `node:` built-ins; `@solana/web3.js` and `@solana/spl-token` are imported
-  lazily where a transaction must be built. Browser libraries (three,
+  `node:` built-ins; `@solana/web3.js` (3.x) is imported lazily where a
+  transaction must be built. SPL token instructions and associated token
+  addresses are built by hand (`server/x402/checkout.mjs`, `verify.mjs`), not
+  with `@solana/spl-token`. Browser libraries (three,
   postprocessing, wallet-standard) are devDependencies bundled by Vite.
 - **shared/ stays isomorphic.** No `node:` imports, no `window`/`document`.
   `npm run check` enforces it.

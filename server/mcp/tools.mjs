@@ -8,8 +8,8 @@
 //
 // Paying: only the stdio server can pay, and only when a payer keypair is
 // configured (X402_STRIP_CLUB_KEYPAIR or SOLANA_PRIVATE_KEY). @solana/web3.js
-// and @solana/spl-token are imported lazily on the first payment, so listing
-// and reading never load them. Spend is capped per call and per session.
+// is imported lazily on the first payment, so listing and reading never load
+// it. Spend is capped per call and per session.
 
 import { NETWORKS, networkByName, USDC_DECIMALS } from '../../shared/networks.js';
 import { fromAtomics, toAtomics } from '../../shared/money.js';
@@ -325,25 +325,29 @@ export async function buildSvmPayment({ accept, payer, resourceUrl, rpcUrl, fetc
 	// signs a transfer of the network's USDC.
 	if (!isUsdcAccept(accept)) throw new Error(`Refusing to pay in ${String(accept?.asset).slice(0, 60)}: only USDC on Solana mainnet or devnet is paid`);
 	let web3;
-	let spl;
+	let checkout;
 	try {
 		web3 = await import('@solana/web3.js');
-		spl = await import('@solana/spl-token');
+		// The club's own hand-built TransferChecked and ATA derivation (no @solana/spl-token).
+		checkout = await import('../x402/checkout.mjs');
 	} catch (err) {
 		if (err?.code !== 'ERR_MODULE_NOT_FOUND') throw err;
-		throw new Error('Paying needs @solana/web3.js and @solana/spl-token, which are not installed here. Run the npm package instead (npx -y -p x402-strip-club x402-strip-club-mcp) or run `npm install` in the repository');
+		throw new Error('Paying needs @solana/web3.js, which is not installed here. Run the npm package instead (npx -y -p x402-strip-club x402-strip-club-mcp) or run `npm install` in the repository');
 	}
 	const net = networkByName(accept.network);
-	const keypair = web3.Keypair.fromSecretKey(payer.secretKey);
+	const keypair = await web3.Keypair.fromSecretKey(payer.secretKey);
 	// The club's own fetch-based RPC client (hard timeout, no jayson/stream-json
 	// JSON parsing) rather than web3.js's Connection: one call is all it takes.
 	const { createSolanaRpc } = await import('../solana.mjs');
 	const rpc = createSolanaRpc({ url: rpcUrl ?? net.defaultRpc, fetch: fetchImpl });
 	const mint = new web3.PublicKey(accept.asset);
 	// Circle's USDC mints are classic SPL Token mints.
-	const tokenProgram = spl.TOKEN_PROGRAM_ID;
-	const source = spl.getAssociatedTokenAddressSync(mint, keypair.publicKey, false, tokenProgram);
-	const destination = spl.getAssociatedTokenAddressSync(mint, new web3.PublicKey(accept.payTo), true, tokenProgram);
+	const { ataOf, TOKEN_PROGRAM } = await import('../x402/verify.mjs');
+	const sourceAta = ataOf(keypair.publicKey.toBase58(), accept.asset, TOKEN_PROGRAM);
+	const destinationAta = ataOf(accept.payTo, accept.asset, TOKEN_PROGRAM);
+	if (!sourceAta || !destinationAta) throw new Error('Could not derive the token accounts for this payment');
+	const source = new web3.PublicKey(sourceAta);
+	const destination = new web3.PublicKey(destinationAta);
 	const feePayer = accept.extra?.feePayer ? new web3.PublicKey(accept.extra.feePayer) : keypair.publicKey;
 	const { blockhash } = await rpc.getLatestBlockhash();
 	const message = new web3.TransactionMessage({
@@ -353,11 +357,11 @@ export async function buildSvmPayment({ accept, payer, resourceUrl, rpcUrl, fetc
 			// Jitter keeps two identical tips in one blockhash from being the same transaction.
 			web3.ComputeBudgetProgram.setComputeUnitLimit({ units: 20_000 + Math.floor(Math.random() * 10_000) }),
 			web3.ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000 + Math.floor(Math.random() * 1_000) }),
-			spl.createTransferCheckedInstruction(source, mint, destination, keypair.publicKey, BigInt(accept.amount), USDC_DECIMALS, [], tokenProgram),
+			checkout.transferCheckedInstruction({ source, mint, destination, authority: keypair.publicKey, amount: accept.amount, decimals: USDC_DECIMALS }),
 		],
 	}).compileToV0Message();
 	const tx = new web3.VersionedTransaction(message);
-	tx.sign([keypair]); // a sponsor's fee-payer slot stays empty; the club co-signs
+	await tx.sign([keypair]); // a sponsor's fee-payer slot stays empty; the club co-signs
 	return b64Json({
 		x402Version: 2,
 		scheme: 'exact',

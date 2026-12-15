@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { Keypair } from '@solana/web3.js';
 
 import { ConfigError, DEFAULT_CLUB_NAME, loadConfig, parseDancers } from '../../server/config.mjs';
 import { encodeBase58 } from '../../server/base58.mjs';
 import { NETWORKS } from '../../shared/networks.js';
+import { testKeypair } from './_helpers.js';
 
-const PAY_TO = Keypair.fromSeed(new Uint8Array(32).fill(9)).publicKey.toBase58();
+const PAY_TO = testKeypair(new Uint8Array(32).fill(9)).publicKey.toBase58();
 
 function problemsOf(env) {
 	try {
@@ -73,7 +73,7 @@ describe('loadConfig', () => {
 	});
 
 	it('reads a fee payer from an inline keypair, a base58 secret or a seed', () => {
-		const kp = Keypair.generate();
+		const kp = testKeypair();
 		const inline = loadConfig({ CLUB_FEE_PAYER_KEY: JSON.stringify([...kp.secretKey]) });
 		expect(inline.feePayer.publicKey).toBe(kp.publicKey.toBase58());
 		const b58 = loadConfig({ CLUB_FEE_PAYER_KEY: encodeBase58(kp.secretKey) });
@@ -83,7 +83,7 @@ describe('loadConfig', () => {
 	});
 
 	it('rejects a corrupt fee payer keypair', () => {
-		const kp = Keypair.generate();
+		const kp = testKeypair();
 		const bad = [...kp.secretKey];
 		bad[40] ^= 1;
 		expect(problemsOf({ CLUB_FEE_PAYER_KEY: JSON.stringify(bad) }).join()).toMatch(/corrupt/);

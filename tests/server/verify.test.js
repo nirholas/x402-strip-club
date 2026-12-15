@@ -1,18 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { findAssociatedTokenPda } from '@solana-program/token';
 import {
 	AddressLookupTableAccount,
-	Keypair,
 	PublicKey,
 	SystemProgram,
 	VersionedTransaction,
 } from '@solana/web3.js';
-import {
-	TOKEN_2022_PROGRAM_ID,
-	createAssociatedTokenAccountIdempotentInstruction,
-	createAssociatedTokenAccountInstruction,
-	createTransferCheckedInstruction,
-	getAssociatedTokenAddressSync,
-} from '@solana/spl-token';
 
 import { decodeBase58, encodeBase58 } from '../../server/base58.mjs';
 import { signEd25519, verifyEd25519 } from '../../server/x402/ed25519.mjs';
@@ -27,7 +20,7 @@ import {
 	verifyTransaction,
 } from '../../server/x402/verify.mjs';
 import { NETWORKS } from '../../shared/networks.js';
-import { FEE_PAYER, buildPaymentTx, makeConfig, paymentPayload, x402Env } from './_helpers.js';
+import { FEE_PAYER, TOKEN_2022_PROGRAM_ID, ata, buildPaymentTx, createAtaIx, makeConfig, paymentPayload, testKeypair, transferCheckedIx, x402Env } from './_helpers.js';
 
 const selfPay = makeConfig(x402Env());
 const sponsored = makeConfig(x402Env({ sponsored: true }));
@@ -49,11 +42,25 @@ function reason(fn) {
 }
 
 describe('ataOf', () => {
-	it('matches @solana/spl-token for Token and Token-2022', () => {
-		const owner = Keypair.generate().publicKey;
-		const mint = new PublicKey(tipAccept.asset);
-		expect(ataOf(owner.toBase58(), mint.toBase58())).toBe(getAssociatedTokenAddressSync(mint, owner).toBase58());
-		expect(ataOf(owner.toBase58(), mint.toBase58(), TOKEN_2022_PROGRAM)).toBe(getAssociatedTokenAddressSync(mint, owner, false, TOKEN_2022_PROGRAM_ID).toBase58());
+	it('matches @solana-program/token for Token and Token-2022', async () => {
+		for (let i = 0; i < 8; i++) {
+			const owner = testKeypair().publicKey.toBase58();
+			const mint = tipAccept.asset;
+			const [classic] = await findAssociatedTokenPda({ owner, mint, tokenProgram: 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA' });
+			const [t22] = await findAssociatedTokenPda({ owner, mint, tokenProgram: TOKEN_2022_PROGRAM });
+			expect(ataOf(owner, mint)).toBe(classic);
+			expect(ataOf(owner, mint, TOKEN_2022_PROGRAM)).toBe(t22);
+		}
+	});
+
+	it('matches addresses computed by @solana/spl-token (web3.js 1.x era)', () => {
+		const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+		expect(ataOf('9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin', USDC)).toBe('F4YA4H7HeXLCvjLRKdh56FgE4cyHpPqLP1VCM6fEqEmX');
+		expect(ataOf('9xQeWvG816bUx9EPjHmaT23yvVM2ZWbrrpZb9PusVFin', USDC, TOKEN_2022_PROGRAM)).toBe('D8jEyFGKCYMSSieSQykhVgbZRZunSditY2PQa7oJt1tu');
+		// an off-curve owner (the system program id) still derives
+		expect(ataOf('11111111111111111111111111111111', USDC)).toBe('HJt8Tjdsc9ms9i4WCZEzhzr4oyf3ANcdzXrNdLPFqm3M');
+		expect(ataOf('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU', '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU')).toBe('5JJHixCXVUApUBMhh5KRJsWL3qmmNATq4vCDWwGEvDzQ');
+		expect(ataOf('not-an-address', USDC)).toBe('');
 	});
 });
 
@@ -67,7 +74,7 @@ describe('decodePaymentPayload', () => {
 });
 
 describe('verifyPayment: self-paid', () => {
-	const buyer = Keypair.generate();
+	const buyer = testKeypair();
 
 	it('accepts an exact USDC payment and keys replay on the buyer signature', () => {
 		const tx = buildPaymentTx({ buyer, accept: tipAccept });
@@ -83,10 +90,10 @@ describe('verifyPayment: self-paid', () => {
 	it('accepts the idempotent creation of the club wallet token account', () => {
 		const mint = new PublicKey(tipAccept.asset);
 		const payTo = new PublicKey(tipAccept.payTo);
-		const ata = getAssociatedTokenAddressSync(mint, payTo, true);
+		const payToAta = ata(payTo, mint);
 		const tx = buildPaymentTx({
 			buyer, accept: tipAccept,
-			preIxs: [createAssociatedTokenAccountIdempotentInstruction(buyer.publicKey, ata, payTo, mint)],
+			preIxs: [createAtaIx({ payer: buyer.publicKey, ata: payToAta, owner: payTo, mint })],
 		});
 		expect(verify(tx).payer).toBe(buyer.publicKey.toBase58());
 	});
@@ -120,30 +127,28 @@ describe('verifyPayment: self-paid', () => {
 	});
 
 	it('rejects a transfer to another account', () => {
-		const thief = Keypair.generate().publicKey;
-		const dest = getAssociatedTokenAddressSync(new PublicKey(tipAccept.asset), thief);
+		const thief = testKeypair().publicKey;
+		const dest = ata(thief, new PublicKey(tipAccept.asset));
 		expect(reason(() => verify(buildPaymentTx({ buyer, accept: tipAccept, destination: dest })))).toBe('wrong_recipient');
 		expect(reason(() => verify(buildPaymentTx({ buyer, accept: tipAccept, payTo: thief.toBase58() })))).toBe('wrong_recipient');
 	});
 
 	it('rejects any extra instruction', () => {
-		const extra = SystemProgram.transfer({ fromPubkey: buyer.publicKey, toPubkey: Keypair.generate().publicKey, lamports: 1 });
+		const extra = SystemProgram.transfer({ fromPubkey: buyer.publicKey, toPubkey: testKeypair().publicKey, lamports: 1 });
 		expect(reason(() => verify(buildPaymentTx({ buyer, accept: tipAccept, extraIxs: [extra] })))).toBe('disallowed_instruction');
 	});
 
 	it('rejects a second transfer', () => {
 		const mint = new PublicKey(tipAccept.asset);
 		const payTo = new PublicKey(tipAccept.payTo);
-		const second = createTransferCheckedInstruction(
-			getAssociatedTokenAddressSync(mint, buyer.publicKey), mint, getAssociatedTokenAddressSync(mint, payTo, true), buyer.publicKey, 1000n, 6,
-		);
+		const second = transferCheckedIx({ source: ata(buyer.publicKey, mint), mint, destination: ata(payTo, mint), authority: buyer.publicKey, amount: 1000n, decimals: 6 });
 		expect(reason(() => verify(buildPaymentTx({ buyer, accept: tipAccept, extraIxs: [second] })))).toBe('disallowed_instruction');
 	});
 
 	it('rejects two token account creations', () => {
 		const mint = new PublicKey(tipAccept.asset);
 		const payTo = new PublicKey(tipAccept.payTo);
-		const create = () => createAssociatedTokenAccountIdempotentInstruction(buyer.publicKey, getAssociatedTokenAddressSync(mint, payTo, true), payTo, mint);
+		const create = () => createAtaIx({ payer: buyer.publicKey, ata: ata(payTo, mint), owner: payTo, mint: mint });
 		expect(reason(() => verify(buildPaymentTx({ buyer, accept: tipAccept, preIxs: [create(), create()] })))).toBe('disallowed_instruction');
 	});
 
@@ -152,17 +157,17 @@ describe('verifyPayment: self-paid', () => {
 		const payTo = new PublicKey(tipAccept.payTo);
 		const tx = buildPaymentTx({
 			buyer, accept: tipAccept,
-			preIxs: [createAssociatedTokenAccountInstruction(buyer.publicKey, getAssociatedTokenAddressSync(mint, payTo, true), payTo, mint)],
+			preIxs: [createAtaIx({ payer: buyer.publicKey, ata: ata(payTo, mint), owner: payTo, mint: mint, idempotent: false })],
 		});
 		expect(reason(() => verify(tx))).toBe('disallowed_instruction');
 	});
 
 	it('rejects a token account creation for someone else', () => {
 		const mint = new PublicKey(tipAccept.asset);
-		const other = Keypair.generate().publicKey;
+		const other = testKeypair().publicKey;
 		const tx = buildPaymentTx({
 			buyer, accept: tipAccept,
-			preIxs: [createAssociatedTokenAccountIdempotentInstruction(buyer.publicKey, getAssociatedTokenAddressSync(mint, other), other, mint)],
+			preIxs: [createAtaIx({ payer: buyer.publicKey, ata: ata(other, mint), owner: other, mint: mint })],
 		});
 		expect(reason(() => verify(tx))).toBe('disallowed_instruction');
 	});
@@ -179,7 +184,7 @@ describe('verifyPayment: self-paid', () => {
 
 	it('rejects a signature by the wrong key', () => {
 		const tx = buildPaymentTx({ buyer, accept: tipAccept });
-		const imposter = Keypair.generate();
+		const imposter = testKeypair();
 		tx.signatures[0] = signEd25519(tx.message.serialize(), imposter.secretKey.slice(0, 32));
 		expect(reason(() => verify(tx))).toBe('bad_signature');
 	});
@@ -191,16 +196,16 @@ describe('verifyPayment: self-paid', () => {
 	});
 
 	it('rejects a different fee payer when the club does not sponsor', () => {
-		const other = Keypair.generate();
+		const other = testKeypair();
 		const tx = buildPaymentTx({ buyer, accept: tipAccept, feePayer: other.publicKey, signers: [other, buyer] });
 		expect(reason(() => verify(tx))).toBe('fee_payer_misuse');
 	});
 
 	it('rejects address lookup tables', () => {
 		const payTo = new PublicKey(tipAccept.payTo);
-		const dest = getAssociatedTokenAddressSync(new PublicKey(tipAccept.asset), payTo, true);
+		const dest = ata(payTo, new PublicKey(tipAccept.asset));
 		const table = new AddressLookupTableAccount({
-			key: Keypair.generate().publicKey,
+			key: testKeypair().publicKey,
 			state: { deactivationSlot: BigInt('18446744073709551615'), lastExtendedSlot: 0, lastExtendedSlotStartIndex: 0, authority: undefined, addresses: [dest] },
 		});
 		const tx = buildPaymentTx({ buyer, accept: tipAccept, lookupTables: [table] });
@@ -225,14 +230,14 @@ describe('verifyPayment: self-paid', () => {
 		expect(reason(() => verify(null, { payload: { ...base, network: NETWORKS.mainnet.caip2 } }))).toBe('wrong_network');
 		expect(reason(() => verify(null, { payload: { ...base, accepted: { ...tipAccept, network: NETWORKS.mainnet.caip2 } } }))).toBe('wrong_network');
 		expect(reason(() => verify(null, { payload: { ...base, accepted: { ...tipAccept, asset: NETWORKS.mainnet.usdcMint } } }))).toBe('wrong_asset');
-		expect(reason(() => verify(null, { payload: { ...base, accepted: { ...tipAccept, payTo: Keypair.generate().publicKey.toBase58() } } }))).toBe('wrong_recipient');
+		expect(reason(() => verify(null, { payload: { ...base, accepted: { ...tipAccept, payTo: testKeypair().publicKey.toBase58() } } }))).toBe('wrong_recipient');
 		expect(reason(() => verify(null, { payload: { ...base, accepted: { ...tipAccept, amount: '1' } } }))).toBe('wrong_amount');
 		expect(reason(() => verify(null, { payload: { ...base, accepted: { ...tipAccept, extra: { ...tipAccept.extra, feePayer: FEE_PAYER.publicKey.toBase58() } } } }))).toBe('fee_payer_misuse');
 	});
 });
 
 describe('verifyPayment: sponsored fee payer', () => {
-	const buyer = Keypair.generate();
+	const buyer = testKeypair();
 
 	it('accepts a buyer-signed transaction and co-signs as fee payer', () => {
 		const tx = buildPaymentTx({ buyer, accept: sponsoredAccept });
@@ -261,7 +266,7 @@ describe('verifyPayment: sponsored fee payer', () => {
 		// The sponsor would pay rent for the account creation.
 		const tx = buildPaymentTx({
 			buyer, accept: sponsoredAccept,
-			preIxs: [createAssociatedTokenAccountIdempotentInstruction(FEE_PAYER.publicKey, getAssociatedTokenAddressSync(mint, payTo, true), payTo, mint)],
+			preIxs: [createAtaIx({ payer: FEE_PAYER.publicKey, ata: ata(payTo, mint), owner: payTo, mint: mint })],
 		});
 		expect(reason(() => verify(tx, { config: sponsored }))).toBe('fee_payer_misuse');
 	});

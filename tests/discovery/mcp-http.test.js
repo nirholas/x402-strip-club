@@ -112,7 +112,7 @@ describe('/mcp and the stdio tools against an x402 club', () => {
 	});
 
 	it('a stdio-side server with an agent key pays, within caps', async () => {
-		const agent = Keypair.fromSeed(new Uint8Array(32).fill(9));
+		const agent = await Keypair.fromSeed(new Uint8Array(32).fill(9));
 		const payer = { secretKey: agent.secretKey, publicKey: agent.publicKey.toBase58() };
 		// Answer the blockhash call the payment builder makes.
 		const rpcFetch = async (_url, init) => {
@@ -141,7 +141,7 @@ describe('/mcp and the stdio tools against an x402 club', () => {
 	});
 
 	it('a per-call max_usdc below the price refuses before signing', async () => {
-		const agent = Keypair.fromSeed(new Uint8Array(32).fill(10));
+		const agent = await Keypair.fromSeed(new Uint8Array(32).fill(10));
 		const s = createMcpServer({
 			clientFor: () => createClubClient({ baseUrl: t.base }),
 			payer: { secretKey: agent.secretKey, publicKey: agent.publicKey.toBase58() },

@@ -21,6 +21,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `@solana/web3.js` 3.x replaces 1.x, and `@solana/spl-token` is gone: the
+  MCP payer and `examples/tip-agent.mjs` build the USDC TransferChecked and
+  derive token accounts with the club's own helpers (the ones the verifier
+  and checkout already use). This drops jayson, stream-json and
+  bigint-buffer from the tree; `npm audit` reports no vulnerabilities (it
+  reported 6). Tests check the token-account derivation against
+  `@solana-program/token` (dev only). Keypair creation and signing in
+  web3.js 3.x are async: scripts that call `Keypair.generate()` need `await`
+  (the tutorials are updated).
+
 - Tips record whether an AI agent sent them: `agent` in `/api/club/tips` and
   the live stream, and `agent_tip_count` on the leaderboard, were always
   `false` / `0` and now count tips through the club's `/mcp` endpoint

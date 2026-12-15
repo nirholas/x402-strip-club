@@ -1,30 +1,91 @@
 // Shared fixtures for the server tests: configs, real signed Solana payment
-// transactions (built with @solana/web3.js + @solana/spl-token, independent
-// of the server's own transaction code), a fake RPC and an app on a real port.
+// transactions (built with @solana/web3.js and the @solana-program/token
+// instruction builders, independent of the server's own transaction code), a
+// fake RPC and an app on a real port.
 
+import { createPrivateKey, createPublicKey, randomBytes, sign as edSign } from 'node:crypto';
 import { createServer, request } from 'node:http';
 
+import { createNoopSigner } from '@solana/kit';
+import {
+	getCreateAssociatedTokenIdempotentInstruction,
+	getCreateAssociatedTokenInstruction,
+	getTransferCheckedInstruction,
+} from '@solana-program/token';
 import {
 	ComputeBudgetProgram,
-	Keypair,
 	PublicKey,
+	TransactionInstruction,
 	TransactionMessage,
 	VersionedTransaction,
 } from '@solana/web3.js';
-import {
-	TOKEN_PROGRAM_ID,
-	createTransferCheckedInstruction,
-	getAssociatedTokenAddressSync,
-} from '@solana/spl-token';
 
 import { createApp } from '../../server/app.mjs';
 import { loadConfig } from '../../server/config.mjs';
 import { createMemoryStore } from '../../server/store/memory.mjs';
 import { acceptFor, encodeHeader } from '../../server/x402/requirements.mjs';
+import { ataOf } from '../../server/x402/verify.mjs';
+
+export const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
+export const TOKEN_2022_PROGRAM_ID = new PublicKey('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb');
+
+const PKCS8_ED25519 = Buffer.from('302e020100300506032b657004220420', 'hex');
+
+/**
+ * A synchronous Ed25519 test keypair over node:crypto, shaped like web3.js's
+ * Keypair ({ publicKey, secretKey }). web3.js 3.x only creates keypairs
+ * asynchronously, which does not fit describe-level fixtures.
+ * @param {Uint8Array} [seed] 32 bytes; random when omitted
+ */
+export function testKeypair(seed = randomBytes(32)) {
+	const privateKey = createPrivateKey({ key: Buffer.concat([PKCS8_ED25519, Buffer.from(seed)]), format: 'der', type: 'pkcs8' });
+	const pub = new Uint8Array(createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).subarray(-32));
+	const secretKey = new Uint8Array(64);
+	secretKey.set(seed, 0);
+	secretKey.set(pub, 32);
+	return { publicKey: new PublicKey(pub), secretKey, privateKey };
+}
+
+/** Sign a VersionedTransaction in place with test keypairs (synchronous). */
+export function signTx(tx, signers) {
+	const message = tx.message.serialize();
+	for (const kp of signers) tx.addSignature(kp.publicKey, new Uint8Array(edSign(null, Buffer.from(message), kp.privateKey)));
+	return tx;
+}
+
+/** A @solana-program/token (Kit) instruction as a web3.js TransactionInstruction. */
+export function web3Ix(ix) {
+	return new TransactionInstruction({
+		programId: new PublicKey(ix.programAddress),
+		// Kit AccountRole: bit 1 = signer, bit 0 = writable.
+		keys: ix.accounts.map((a) => ({ pubkey: new PublicKey(a.address), isSigner: (a.role & 2) === 2, isWritable: (a.role & 1) === 1 })),
+		data: Buffer.from(ix.data),
+	});
+}
+
+const addr = (k) => (typeof k === 'string' ? k : k.toBase58());
+
+/** Associated token account (checked against @solana-program/token in verify.test.js). */
+export function ata(owner, mint, program = TOKEN_PROGRAM_ID) {
+	return new PublicKey(ataOf(addr(owner), addr(mint), addr(program)));
+}
+
+export function transferCheckedIx({ source, mint, destination, authority, amount, decimals, program = TOKEN_PROGRAM_ID }) {
+	return web3Ix(getTransferCheckedInstruction(
+		{ source: addr(source), mint: addr(mint), destination: addr(destination), authority: createNoopSigner(addr(authority)), amount: BigInt(amount), decimals },
+		{ programAddress: addr(program) },
+	));
+}
+
+/** Associated Token Account create (idempotent unless `idempotent: false`). */
+export function createAtaIx({ payer, ata: account, owner, mint, program = TOKEN_PROGRAM_ID, idempotent = true }) {
+	const build = idempotent ? getCreateAssociatedTokenIdempotentInstruction : getCreateAssociatedTokenInstruction;
+	return web3Ix(build({ payer: createNoopSigner(addr(payer)), ata: addr(account), owner: addr(owner), mint: addr(mint), tokenProgram: addr(program) }));
+}
 
 export const BLOCKHASH = new PublicKey(new Uint8Array(32).fill(7)).toBase58();
-export const PAY_TO = Keypair.fromSeed(new Uint8Array(32).fill(1));
-export const FEE_PAYER = Keypair.fromSeed(new Uint8Array(32).fill(2));
+export const PAY_TO = testKeypair(new Uint8Array(32).fill(1));
+export const FEE_PAYER = testKeypair(new Uint8Array(32).fill(2));
 
 /** Frozen config from env, with rate limits overridable. */
 export function makeConfig(env = {}, overrides = {}) {
@@ -65,16 +126,16 @@ export function buildPaymentTx({
 	lookupTables = undefined,
 }) {
 	const mintKey = new PublicKey(mint);
-	const source = getAssociatedTokenAddressSync(mintKey, buyer.publicKey, false, program);
-	const dest = destination ?? getAssociatedTokenAddressSync(mintKey, new PublicKey(payTo), true, program);
+	const source = ata(buyer.publicKey, mintKey, program);
+	const dest = destination ?? ata(payTo, mintKey, program);
 	const ixs = [...preIxs];
 	if (cuLimit != null) ixs.push(ComputeBudgetProgram.setComputeUnitLimit({ units: cuLimit }));
 	if (cuPrice != null) ixs.push(ComputeBudgetProgram.setComputeUnitPrice({ microLamports: cuPrice }));
-	ixs.push(createTransferCheckedInstruction(source, mintKey, dest, buyer.publicKey, BigInt(amount), decimals, [], program));
+	ixs.push(transferCheckedIx({ source, mint: mintKey, destination: dest, authority: buyer.publicKey, amount, decimals, program }));
 	ixs.push(...extraIxs);
 	const message = new TransactionMessage({ payerKey: feePayer, recentBlockhash: blockhash, instructions: ixs }).compileToV0Message(lookupTables);
 	const tx = new VersionedTransaction(message);
-	if (signers.length) tx.sign(signers);
+	if (signers.length) signTx(tx, signers);
 	return tx;
 }
 

@@ -554,6 +554,10 @@ still has to be paid.)
 Devices without WebGL 2 get a 2D version of the club automatically; add `?lite`
 to the URL to try it.
 
+The page follows the browser's language (English, Español, Português (Brasil),
+日本語, 한국어, 简体中文); add `?lang=ja` (or `es`, `pt-BR`, `ko`, `zh-CN`, `en`)
+or use the picker in the top bar to choose.
+
 ## Production build
 
 ```sh
@@ -1779,6 +1783,20 @@ using `shared/`. Tabs on the same origin share one room through
 Devices without WebGL 2 get `src/club-lite.js`, a 2D version of the club that
 uses the same API, checkout and live feed. Add `?lite` to any URL to force it.
 
+## UI language
+
+The page's copy lives in `src/i18n/`: `en.js` is the source of truth and
+`es`, `pt-BR`, `ja`, `ko` and `zh-CN` mirror its keys (the same languages as
+the translated READMEs). `src/main.js` picks the language from `?lang=` (for
+example `?lang=ja`), then the browser's languages, then English, before any
+scene module renders; a string a locale lacks falls back to English, and each
+locale is its own chunk, loaded only when picked. Static markup carries
+`data-i18n` keys, prices and counts use the locale's number format, and the
+top bar has a language picker. Dancer and routine names, the club's name,
+x402 / USDC / Solana and messages the server sends are not translated.
+`tests/client/i18n.test.js` holds every locale to English's keys,
+placeholders and markup.
+
 
 ---
 
@@ -2255,7 +2273,7 @@ Create a keypair file:
 node --input-type=module -e "
 import { Keypair } from '@solana/web3.js';
 import { writeFileSync } from 'node:fs';
-const kp = Keypair.generate();
+const kp = await Keypair.generate();
 writeFileSync('fee-payer.json', JSON.stringify([...kp.secretKey]), { mode: 0o600 });
 console.log(kp.publicKey.toBase58());
 "
@@ -2305,8 +2323,7 @@ the club sells.
 ## Before you start
 
 - Tutorial 2 done: the club runs in x402 mode on devnet.
-- `npm install` has run (the example uses `@solana/web3.js` and `@solana/spl-token`
-  from the project).
+- `npm install` has run (the example uses `@solana/web3.js` from the project).
 
 ## Step 1: give the agent a wallet
 
@@ -2316,7 +2333,7 @@ Agents should have their own wallet with a small balance, never your main one.
 node --input-type=module -e "
 import { Keypair } from '@solana/web3.js';
 import { writeFileSync } from 'node:fs';
-const kp = Keypair.generate();
+const kp = await Keypair.generate();
 writeFileSync('agent.json', JSON.stringify([...kp.secretKey]), { mode: 0o600 });
 console.log(kp.publicKey.toBase58());
 "

@@ -14,17 +14,16 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Keypair } from '@solana/web3.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DEFAULT_RATE_LIMITS } from '../../server/config.mjs';
-import { buildPaymentTx, paymentHeader, startApp, x402Env } from '../server/_helpers.js';
+import { buildPaymentTx, paymentHeader, startApp, testKeypair, x402Env } from '../server/_helpers.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 const ADMIN_TOKEN = 'docs-test-admin-token-0123456789';
 const METRICS_TOKEN = 'docs-test-metrics-token-0123456789';
-const WALLET = Keypair.generate().publicKey.toBase58();
+const WALLET = testKeypair().publicKey.toBase58();
 const PAID = /^\/api\/x402\/(dance-tip|club-cover)\b/;
 
 function markdownFiles() {
@@ -178,7 +177,7 @@ async function run(t, req) {
 	const headers = Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k, sub(v)]));
 	if (headers['payment-signature'] === '$PAYMENT') {
 		const accept = t.accept(url.includes('club-cover') ? 'cover' : 'tip');
-		headers['payment-signature'] = paymentHeader(buildPaymentTx({ buyer: Keypair.generate(), accept }), accept, url);
+		headers['payment-signature'] = paymentHeader(buildPaymentTx({ buyer: testKeypair(), accept }), accept, url);
 	}
 	const ac = new AbortController();
 	const res = await fetch(url, { method: req.method, headers, body: req.body == null ? undefined : sub(req.body), signal: ac.signal });

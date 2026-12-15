@@ -3,14 +3,14 @@
 // helpers. Solana is a fake RPC; everything else is the real server.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { Keypair, VersionedTransaction } from '@solana/web3.js';
+import { VersionedTransaction } from '@solana/web3.js';
 
 import { encodeBase58 } from '../../server/base58.mjs';
 import { decodeHeader } from '../../server/x402/requirements.mjs';
 import { verifyEd25519 } from '../../server/x402/ed25519.mjs';
 import { NETWORKS } from '../../shared/networks.js';
 import { createMemoryStore } from '../../server/store/memory.mjs';
-import { FEE_PAYER, PAY_TO, buildPaymentTx, call, openStream, paymentHeader, startApp, x402Env } from './_helpers.js';
+import { FEE_PAYER, PAY_TO, buildPaymentTx, call, openStream, paymentHeader, signTx, startApp, testKeypair, x402Env } from './_helpers.js';
 
 const TIP = '/api/x402/dance-tip?dancer=1&dance=rumba';
 
@@ -20,7 +20,7 @@ function pay(t, path, header, name = 'PAYMENT-SIGNATURE') {
 
 describe('x402, self-paid fees', () => {
 	let t;
-	const buyer = Keypair.generate();
+	const buyer = testKeypair();
 	beforeEach(async () => {
 		t = await startApp({ env: x402Env() });
 	});
@@ -208,7 +208,7 @@ describe('x402, self-paid fees', () => {
 		expect(pass.body).toMatchObject({ ok: true, admitted: true, banned: false, tier: 'regular', visits: 2, payer: buyer.publicKey.toBase58(), amountAtomics: '10000' });
 		expect(pass.body.transaction).toBe(decodeHeader(pass.headers.get('payment-response')).transaction);
 
-		const banned = Keypair.generate();
+		const banned = testKeypair();
 		await t.store.addBan({ wallet: banned.publicKey.toBase58(), reason: 'too handsy' });
 		const sends = t.rpc.calls.sendRaw.length;
 		const tx = buildPaymentTx({ buyer: banned, accept: t.accept('cover') });
@@ -222,7 +222,7 @@ describe('x402, self-paid fees', () => {
 
 describe('x402, sponsored fees', () => {
 	let t;
-	const buyer = Keypair.generate();
+	const buyer = testKeypair();
 	beforeEach(async () => {
 		t = await startApp({ env: x402Env({ sponsored: true }) });
 	});
@@ -258,7 +258,7 @@ describe('x402, sponsored fees', () => {
 		await t.store.updatePaymentStatus('other-in-flight', 'pending', 'settled');
 		expect((await pay(t, TIP, header)).status).toBe(200);
 		// another wallet was never blocked
-		const other = Keypair.generate();
+		const other = testKeypair();
 		await t.store.reservePayment({ signature: 'other-2', route: 'tip', payer: buyer.publicKey.toBase58() });
 		expect((await pay(t, TIP, paymentHeader(buildPaymentTx({ buyer: other, accept }), accept))).status).toBe(200);
 	});
@@ -278,7 +278,7 @@ describe('x402, sponsored fees', () => {
 		expect(prep.body).toMatchObject({ self_pay: false, fee_payer: FEE_PAYER.publicKey.toBase58(), blockhash: expect.any(String), lastValidBlockHeight: 1000 });
 		const tx = VersionedTransaction.deserialize(Buffer.from(prep.body.tx_base64, 'base64'));
 		expect(tx.message.staticAccountKeys[0].toBase58()).toBe(FEE_PAYER.publicKey.toBase58());
-		tx.sign([buyer]);
+		signTx(tx, [buyer]);
 		const signed = Buffer.from(tx.serialize()).toString('base64');
 		const enc = await call(t.base, '/api/x402-checkout?action=encode', {
 			method: 'POST',
@@ -303,7 +303,7 @@ describe('x402, sponsored fees', () => {
 	it('checkout rejects foreign accepts and unsigned transactions', async () => {
 		const accept = t.accept('tip');
 		const foreign = await call(t.base, '/api/x402-checkout?action=prepare', {
-			method: 'POST', body: JSON.stringify({ accept: { ...accept, payTo: Keypair.generate().publicKey.toBase58() }, buyer: buyer.publicKey.toBase58() }),
+			method: 'POST', body: JSON.stringify({ accept: { ...accept, payTo: testKeypair().publicKey.toBase58() }, buyer: buyer.publicKey.toBase58() }),
 		});
 		expect(foreign.status).toBe(400);
 		expect(foreign.body.error).toBe('invalid_accept');
@@ -324,13 +324,13 @@ describe('x402 checkout, self-paid', () => {
 	it('prepare makes the buyer the fee payer', async () => {
 		const t = await startApp({ env: x402Env() });
 		try {
-			const buyer = Keypair.generate();
+			const buyer = testKeypair();
 			const accept = t.accept('cover');
 			const prep = await call(t.base, '/api/x402-checkout?action=prepare', { method: 'POST', body: JSON.stringify({ accept, buyer: buyer.publicKey.toBase58() }) });
 			expect(prep.body.self_pay).toBe(true);
 			const tx = VersionedTransaction.deserialize(Buffer.from(prep.body.tx_base64, 'base64'));
 			expect(tx.message.staticAccountKeys[0].toBase58()).toBe(buyer.publicKey.toBase58());
-			tx.sign([buyer]);
+			signTx(tx, [buyer]);
 			const enc = await call(t.base, '/api/x402-checkout?action=encode', {
 				method: 'POST', body: JSON.stringify({ accept, signed_tx_base64: Buffer.from(tx.serialize()).toString('base64'), resource_url: `${t.base}/api/x402/club-cover` }),
 			});
@@ -344,7 +344,7 @@ describe('x402 checkout, self-paid', () => {
 });
 
 describe('x402, recovery', () => {
-	const buyer = Keypair.generate();
+	const buyer = testKeypair();
 
 	it('resumes a payment left pending by a process that died mid-settlement', async () => {
 		let clock = Date.now() - 10 * 60_000;
@@ -405,7 +405,7 @@ describe('x402, recovery', () => {
 });
 
 describe('x402, sponsor protection and the payment sweeper', () => {
-	const buyer = Keypair.generate();
+	const buyer = testKeypair();
 
 	it('stops sponsoring a wallet whose payments keep failing on chain', async () => {
 		const t = await startApp({ env: x402Env({ sponsored: true }) });
@@ -421,7 +421,7 @@ describe('x402, sponsor protection and the payment sweeper', () => {
 			expect(r.headers.get('retry-after')).toBe('600');
 			expect(t.rpc.calls.simulate).toHaveLength(0);
 			// another wallet is unaffected
-			const other = Keypair.generate();
+			const other = testKeypair();
 			expect((await pay(t, TIP, paymentHeader(buildPaymentTx({ buyer: other, accept }), accept))).status).toBe(200);
 		} finally {
 			await t.close();

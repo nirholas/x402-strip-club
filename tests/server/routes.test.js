@@ -1,7 +1,6 @@
 // Every route in demo mode, over real HTTP.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Keypair } from '@solana/web3.js';
 
 import { DEFAULT_RATE_LIMITS } from '../../server/config.mjs';
 import { RpcError } from '../../server/solana.mjs';
@@ -9,7 +8,7 @@ import { STYLES } from '../../shared/styles.js';
 import { limitKey, originFor } from '../../server/http.mjs';
 import { RateLimiter } from '../../server/rate-limit.mjs';
 import { MAX_BUFFERED_BYTES, SseHub } from '../../server/sse.mjs';
-import { call, openStream, startApp } from './_helpers.js';
+import { call, openStream, startApp, testKeypair } from './_helpers.js';
 
 describe('demo mode routes', () => {
 	let t;
@@ -249,7 +248,7 @@ describe('demo mode routes', () => {
 
 describe('admin bans', () => {
 	const TOKEN = 'a-very-long-admin-token-123';
-	const wallet = Keypair.generate().publicKey.toBase58();
+	const wallet = testKeypair().publicKey.toBase58();
 	let t;
 	beforeAll(async () => {
 		t = await startApp({ env: { CLUB_ADMIN_TOKEN: TOKEN, CLUB_COVER_PRICE: '0' } });

@@ -34,7 +34,10 @@ import {
 	TransactionMessage,
 	VersionedTransaction,
 } from '@solana/web3.js';
-import { createTransferCheckedInstruction, getAssociatedTokenAddressSync, TOKEN_PROGRAM_ID } from '@solana/spl-token';
+// The club's own TransferChecked builder and ATA derivation: two small pure
+// functions, so the agent needs nothing beyond @solana/web3.js.
+import { transferCheckedInstruction } from '../server/x402/checkout.mjs';
+import { ataOf, TOKEN_PROGRAM, verifyTransaction } from '../server/x402/verify.mjs';
 
 // Circle's USDC mint per network. The script only ever pays in these: the
 // 402's `extra.name` is the club's own label and proves nothing.
@@ -128,7 +131,7 @@ async function main() {
 	if (!opts.keypair) die('--keypair <file> is required to pay (or use --dry-run)');
 	let agent;
 	try {
-		agent = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(opts.keypair, 'utf8'))));
+		agent = await Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(opts.keypair, 'utf8'))));
 	} catch (err) {
 		die(`could not read a Solana keypair from ${opts.keypair}: ${err.message}`);
 	}
@@ -169,9 +172,9 @@ async function main() {
 async function buildPayment(accept, agent, resourceUrl, rpcUrl) {
 	const connection = new Connection(rpcUrl, 'confirmed');
 	const mint = new PublicKey(accept.asset);
-	const tokenProgram = TOKEN_PROGRAM_ID; // Circle's USDC is a classic SPL Token mint
-	const source = getAssociatedTokenAddressSync(mint, agent.publicKey, false, tokenProgram);
-	const destination = getAssociatedTokenAddressSync(mint, new PublicKey(accept.payTo), true, tokenProgram);
+	// Circle's USDC is a classic SPL Token mint.
+	const source = new PublicKey(ataOf(agent.publicKey.toBase58(), accept.asset, TOKEN_PROGRAM));
+	const destination = new PublicKey(ataOf(accept.payTo, accept.asset, TOKEN_PROGRAM));
 	const feePayer = accept.extra?.feePayer ? new PublicKey(accept.extra.feePayer) : agent.publicKey;
 	const { blockhash } = await connection.getLatestBlockhash('confirmed');
 	const message = new TransactionMessage({
@@ -182,11 +185,11 @@ async function buildPayment(accept, agent, resourceUrl, rpcUrl) {
 			// the same transaction (which the chain and the club treat as one payment).
 			ComputeBudgetProgram.setComputeUnitLimit({ units: 20_000 + Math.floor(Math.random() * 10_000) }),
 			ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1_000 + Math.floor(Math.random() * 1_000) }),
-			createTransferCheckedInstruction(source, mint, destination, agent.publicKey, BigInt(accept.amount), USDC_DECIMALS, [], tokenProgram),
+			transferCheckedInstruction({ source, mint, destination, authority: agent.publicKey, amount: accept.amount, decimals: USDC_DECIMALS }),
 		],
 	}).compileToV0Message();
 	const tx = new VersionedTransaction(message);
-	tx.sign([agent]); // a sponsor's fee-payer slot stays empty; the server co-signs
+	await tx.sign([agent]); // a sponsor's fee-payer slot stays empty; the server co-signs
 	return b64json({
 		x402Version: 2,
 		scheme: 'exact',
@@ -211,13 +214,12 @@ async function payViaCheckout(origin, accept, agent, resourceUrl) {
 	};
 	const prepared = await post('prepare', { accept, buyer: agent.publicKey.toBase58() });
 	const tx = VersionedTransaction.deserialize(Buffer.from(prepared.tx_base64, 'base64'));
-	tx.sign([agent]);
+	await tx.sign([agent]);
 	const signed = Buffer.from(tx.serialize()).toString('base64');
 	// Never hand over a transaction someone else built without reading it: run
 	// the club's own verifier on it (only compute budget + one USDC transfer of
 	// exactly the price to payTo, signed by this agent, fee payer as quoted).
 	// Signing alone sends nothing; this check decides whether it leaves.
-	const { verifyTransaction } = await import('../server/x402/verify.mjs');
 	let checked;
 	try {
 		checked = verifyTransaction(new Uint8Array(Buffer.from(signed, 'base64')), {

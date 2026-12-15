@@ -48,7 +48,7 @@ describe('examples/tip-agent.mjs', { timeout: 90_000 }, () => {
 	beforeAll(async () => {
 		dir = mkdtempSync(join(tmpdir(), 'tip-agent-'));
 		keypair = join(dir, 'agent.json');
-		writeFileSync(keypair, JSON.stringify([...Keypair.generate().secretKey]));
+		writeFileSync(keypair, JSON.stringify([...(await Keypair.generate()).secretKey]));
 		rpc = await stubRpc();
 	});
 	afterAll(async () => {

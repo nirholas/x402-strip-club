@@ -392,7 +392,7 @@ describe('helpers', () => {
 		const { buildAccept } = await import('../../server/x402/requirements.mjs');
 		const { decodePaymentPayload, verifyPayment } = await import('../../server/x402/verify.mjs');
 		const { loadConfig } = await import('../../server/config.mjs');
-		const agent = Keypair.generate();
+		const agent = await Keypair.generate();
 		const blockhash = new PublicKey(new Uint8Array(32).fill(9)).toBase58();
 		const rpcCalls = [];
 		const fetchImpl = async (url, init) => {
@@ -400,7 +400,7 @@ describe('helpers', () => {
 			rpcCalls.push(body.method);
 			return new Response(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: { value: { blockhash, lastValidBlockHeight: 100 } } }), { headers: { 'content-type': 'application/json' } });
 		};
-		const sponsor = Keypair.generate();
+		const sponsor = await Keypair.generate();
 		for (const sponsored of [false, true]) {
 			const config = loadConfig({
 				CLUB_PAYMENTS: 'x402', SOLANA_NETWORK: 'devnet', CLUB_PAY_TO: PAY_TO,

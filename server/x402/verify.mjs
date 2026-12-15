@@ -29,6 +29,8 @@
 // co-signature in sponsored mode; Ed25519 is deterministic so a resubmitted
 // message always maps to the same id).
 
+import { createHash } from 'node:crypto';
+
 import { PublicKey, VersionedTransaction } from '@solana/web3.js';
 
 import { decodeBase58, encodeBase58 } from '../base58.mjs';
@@ -293,6 +295,32 @@ export function verifyTransaction(raw, { accept, feePayer = null }) {
 	};
 }
 
+const PDA_MARKER = Buffer.from('ProgramDerivedAddress');
+
+/**
+ * Solana's find_program_address: the first bump from 255 down whose
+ * sha256(seeds || bump || program || "ProgramDerivedAddress") is off the
+ * Ed25519 curve. Synchronous (web3.js 3.x only offers an async version), so
+ * verification stays a pure function.
+ * @param {Uint8Array[]} seeds @param {Uint8Array} programId @returns {Uint8Array}
+ */
+export function findProgramAddress(seeds, programId) {
+	for (let bump = 255; bump >= 0; bump--) {
+		const h = createHash('sha256');
+		for (const seed of seeds) h.update(seed);
+		h.update(Uint8Array.of(bump)).update(programId).update(PDA_MARKER);
+		const candidate = new Uint8Array(h.digest());
+		if (!PublicKey.isOnCurve(candidate)) return candidate;
+	}
+	throw new Error('No viable program address bump seed.');
+}
+
+const key32 = (b58) => {
+	const bytes = decodeBase58(b58);
+	if (bytes.length !== 32) throw new Error('not a 32-byte address');
+	return bytes;
+};
+
 const ataCache = new Map();
 /** Associated token account address (owner may be off-curve, e.g. a multisig vault). */
 export function ataOf(owner, mint, program = TOKEN_PROGRAM) {
@@ -301,11 +329,7 @@ export function ataOf(owner, mint, program = TOKEN_PROGRAM) {
 	if (!ata) {
 		try {
 			// Seeds per the Associated Token Account program: [owner, token program, mint].
-			const [addr] = PublicKey.findProgramAddressSync(
-				[new PublicKey(owner).toBuffer(), new PublicKey(program).toBuffer(), new PublicKey(mint).toBuffer()],
-				new PublicKey(ASSOCIATED_TOKEN_PROGRAM),
-			);
-			ata = addr.toBase58();
+			ata = encodeBase58(findProgramAddress([key32(owner), key32(program), key32(mint)], key32(ASSOCIATED_TOKEN_PROGRAM)));
 		} catch {
 			ata = '';
 		}
