@@ -3,17 +3,34 @@
 //
 //   docs/media/og.png       1200x630  Open Graph / Twitter card (site + README)
 //   docs/media/banner.png   1280x640  README banner
-//   docs/media/screenshot.png         optional, with --screenshot: the real 3D
-//                                     scene from dist-static/ (needs WebGL via
-//                                     SwiftShader; skipped when nothing renders)
+//   docs/media/screenshot.png         with --screenshot: the real 3D scene from
+//                                     dist-static/ (needs WebGL via SwiftShader;
+//                                     skipped when nothing renders)
+//   docs/media/mobile.png             with --mobile: the 3D club on a 390x844
+//                                     phone viewport (@2x)
+//   docs/media/demo.gif               with --gif: a demo-mode tip, from the idle
+//                                     floor to the dancer taking the stage
 //
+//   npm run build:static
 //   PLAYWRIGHT_BROWSERS_PATH=/some/scratch/ms-playwright npx playwright install chromium
-//   PLAYWRIGHT_BROWSERS_PATH=/some/scratch/ms-playwright node scripts/render-media.mjs [--screenshot]
+//   PLAYWRIGHT_BROWSERS_PATH=/some/scratch/ms-playwright node scripts/render-media.mjs \
+//     [--screenshot] [--mobile] [--gif] [--no-cards]
+//
+// --no-cards skips og.png/banner.png (they only change with this file).
+// SwiftShader renders the 3D club on the CPU: on a busy machine one frame can
+// take minutes. MEDIA_TIMEOUT_MS (default 300000) bounds every wait and
+// screenshot; run the live captures on a quiet machine.
+//
+// The UI uses emoji for its icons (audio, 8D, reactions). A server without an
+// emoji font draws them as empty boxes, so point fontconfig at one first, e.g.
+// Noto Color Emoji in a scratch dir plus a fonts.conf that includes
+// /etc/fonts/fonts.conf and adds that <dir>, then FONTCONFIG_FILE=<that file>.
 //
 // The cards are pure HTML/CSS/SVG with the system font stack: no network, no
 // people, just neon, a stage and a spotlit pole. Output is palette-quantised
 // with sharp so each PNG stays well under 200 KB.
 
+import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -22,6 +39,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(ROOT, 'docs/media');
 const MAX_BYTES = 200 * 1024;
+const MAX_GIF_BYTES = 5 * 1024 * 1024;
+const TIMEOUT = Number(process.env.MEDIA_TIMEOUT_MS ?? 300_000);
+const flag = (name) => process.argv.includes(name);
 
 const TITLE = 'x402 Strip Club';
 const TAGLINE = 'Tip $0.001 in USDC. The dancer takes the stage.';
@@ -132,13 +152,115 @@ function serveStatic(dir) {
 	return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok(server)));
 }
 
+/** Open the static demo build with ?demo express entry and wait for the tip buttons. */
+async function openClub(context, origin, query = '?demo') {
+	const page = await context.newPage();
+	page.setDefaultTimeout(TIMEOUT);
+	const errors = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	await page.goto(origin + '/' + query, { waitUntil: 'load' });
+	await page.waitForSelector('html[data-club-mode]');
+	const mode = await page.getAttribute('html', 'data-club-mode');
+	await page.locator('.club-pole-card[data-pole-id="1"] .club-tip-btn:not([disabled])').waitFor({ state: 'attached' });
+	return { page, errors, mode };
+}
+
+/** Warn when fontconfig knows no emoji font (the UI's icons would be boxes). */
+function checkEmojiFont() {
+	try {
+		if (!/emoji/i.test(execFileSync('fc-list', [':', 'family'], { encoding: 'utf8' }))) {
+			console.warn('[media] no emoji font found by fontconfig: icons will render as boxes (see the header of this script)');
+		}
+	} catch { /* no fc-list: not a fontconfig system */ }
+}
+
+function note(errors) {
+	return errors.length ? ` (page errors: ${errors.slice(0, 3).join(' | ')})` : '';
+}
+
+async function savePng(sharp, buf, name, label, extra = '') {
+	const { writeFileSync } = await import('node:fs');
+	const out = await sharp(buf).png({ palette: true, colors: 256, effort: 10, compressionLevel: 9, dither: 0.8 }).toBuffer();
+	writeFileSync(join(OUT, name), out);
+	console.log(`[media] ${name} ${label} ${(out.length / 1024).toFixed(1)} KB${extra}`);
+}
+
+async function renderScreenshot(browser, origin, sharp) {
+	const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+	try {
+		const { page, errors, mode } = await openClub(context, origin, process.env.SCREENSHOT_QUERY ?? '?demo');
+		if (mode !== '3d') return console.warn(`[media] no WebGL in headless Chromium (mode=${mode}); skipping screenshot`);
+		await page.waitForTimeout(Number(process.env.SCREENSHOT_WAIT_MS ?? 15000));
+		await savePng(sharp, await page.screenshot({ type: 'png' }), 'screenshot.png', '1280x720', note(errors));
+	} finally {
+		await context.close();
+	}
+}
+
+async function renderMobile(browser, origin, sharp) {
+	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+	try {
+		const { page, errors, mode } = await openClub(context, origin);
+		if (mode !== '3d') return console.warn(`[media] no WebGL in headless Chromium (mode=${mode}); skipping mobile`);
+		// A phone starts on a close camera; the house cam (key 0) shows all three poles.
+		await page.keyboard.press('0');
+		await page.waitForTimeout(Number(process.env.SCREENSHOT_WAIT_MS ?? 15000));
+		await savePng(sharp, await page.screenshot({ type: 'png' }), 'mobile.png', '390x844@2x', note(errors));
+	} finally {
+		await context.close();
+	}
+}
+
+/**
+ * Frames of a demo-mode tip: the floor idling, Nyx tipped, the "no money moved"
+ * toast, the tip in the feed and the dancer on stage. Frames are taken as fast
+ * as the renderer allows and played back at a fixed rate, so on SwiftShader the
+ * GIF is a time-lapse of the real flow.
+ */
+async function renderGif(browser, origin, sharp) {
+	// 960x540 renders ~1.8x faster than 720p on SwiftShader and is downscaled anyway.
+	const [W, H] = (process.env.GIF_VIEWPORT ?? '960x540').split('x').map(Number);
+	const OUT_W = Number(process.env.GIF_WIDTH ?? 800);
+	const context = await browser.newContext({ viewport: { width: W, height: H } });
+	try {
+		const { page, errors, mode } = await openClub(context, origin);
+		if (mode !== '3d') return console.warn(`[media] no WebGL in headless Chromium (mode=${mode}); skipping GIF`);
+		await page.waitForTimeout(Number(process.env.SCREENSHOT_WAIT_MS ?? 15000));
+		const frames = [];
+		const grab = async () => frames.push(await sharp(await page.screenshot({ type: 'png' })).resize({ width: OUT_W }).png().toBuffer());
+		const idle = Number(process.env.GIF_IDLE_FRAMES ?? 6);
+		for (let i = 0; i < idle; i++) await grab();
+		const card = page.locator('.club-pole-card[data-pole-id="1"]');
+		await card.locator('.club-pole-select').selectOption('thriller');
+		await card.locator('.club-tip-btn:not([disabled])').click();
+		const total = Number(process.env.GIF_FRAMES ?? 28);
+		while (frames.length < total) await grab();
+		const tipped = await page.locator('#club-tip-feed .club-tip-row', { hasText: 'tipped Nyx' }).count();
+		if (!tipped) console.warn('[media] the tip never reached the feed; the GIF may not show it');
+		const delay = frames.map((_, i) => (i === idle - 1 ? 900 : i === frames.length - 1 ? 2500 : 160));
+		let out;
+		for (const colours of [128, 64, 32]) {
+			out = await sharp(frames, { join: { animated: true } })
+				.gif({ delay, loop: 0, colours, effort: 10, dither: 0.6, interFrameMaxError: 6, interPaletteMaxError: 4 })
+				.toBuffer();
+			if (out.length <= MAX_GIF_BYTES) break;
+		}
+		const { writeFileSync } = await import('node:fs');
+		writeFileSync(join(OUT, 'demo.gif'), out);
+		console.log(`[media] demo.gif ${OUT_W}px ${frames.length} frames ${(out.length / 1024).toFixed(1)} KB${note(errors)}`);
+	} finally {
+		await context.close();
+	}
+}
+
 async function main() {
 	const { chromium } = await import('playwright');
 	const sharp = (await import('sharp')).default;
 	mkdirSync(OUT, { recursive: true });
 	const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+	let server;
 	try {
-		const cards = [
+		const cards = flag('--no-cards') ? [] : [
 			{ file: 'og.png', width: 1200, height: 630 },
 			{ file: 'banner.png', width: 1280, height: 640 },
 		];
@@ -151,33 +273,26 @@ async function main() {
 			console.log(`[media] ${c.file} ${c.width}x${c.height} ${(size / 1024).toFixed(1)} KB`);
 		}
 
-		if (process.argv.includes('--screenshot')) {
-			const dir = resolve(ROOT, 'dist-static');
-			if (!existsSync(join(dir, 'index.html'))) {
-				console.warn('[media] dist-static/ not built; run `npm run build:static` first. Skipping screenshot.');
-				return;
+		const live = [['--screenshot', renderScreenshot], ['--mobile', renderMobile], ['--gif', renderGif]].filter(([f]) => flag(f));
+		if (!live.length) return;
+		checkEmojiFont();
+		const dir = resolve(ROOT, 'dist-static');
+		if (!existsSync(join(dir, 'index.html'))) {
+			console.warn('[media] dist-static/ not built; run `npm run build:static` first. Skipping live captures.');
+			return;
+		}
+		server = await serveStatic(dir);
+		const origin = `http://127.0.0.1:${server.address().port}`;
+		for (const [name, render] of live) {
+			try {
+				await render(browser, origin, sharp);
+			} catch (err) {
+				process.exitCode = 1;
+				console.error(`[media] ${name} failed: ${err.message.split('\n')[0]}`);
 			}
-			const server = await serveStatic(dir);
-			const url = `http://127.0.0.1:${server.address().port}/${process.env.SCREENSHOT_QUERY ?? '?express'}`;
-			const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-			const errors = [];
-			page.on('pageerror', (e) => errors.push(e.message));
-			await page.goto(url, { waitUntil: 'load' });
-			const gl = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
-			await page.waitForTimeout(Number(process.env.SCREENSHOT_WAIT_MS ?? 25000));
-			const buf = await page.screenshot({ type: 'png' });
-			server.close();
-			if (!gl) {
-				console.warn('[media] no WebGL2 in headless Chromium; skipping screenshot');
-				return;
-			}
-			const raw = join(OUT, 'screenshot.png');
-			const out = await sharp(buf).png({ palette: true, colors: 256, effort: 10, compressionLevel: 9, dither: 0.8 }).toBuffer();
-			const { writeFileSync } = await import('node:fs');
-			writeFileSync(raw, out);
-			console.log(`[media] screenshot.png 1280x720 ${(out.length / 1024).toFixed(1)} KB${errors.length ? ` (page errors: ${errors.slice(0, 3).join(' | ')})` : ''}`);
 		}
 	} finally {
+		server?.close();
 		await browser.close();
 	}
 }
