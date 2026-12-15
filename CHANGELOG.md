@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `npm run build:site` writes `_site/_headers` with the Content-Security-Policy
+  (enforced) for Cloudflare Pages and Netlify. The docs pages' copy-button
+  script moved from an inline `<script>` to `assets/site.js` so it runs under
+  that policy.
+
 ### Changed
 
 - Tips record whether an AI agent sent them: `agent` in `/api/club/tips` and
@@ -36,6 +43,15 @@ All notable changes to this project are documented here. The format follows
   `docs/payments-x402.md` (the Status column was cut off) and duplicate
   Added/Documentation sections in this changelog.
 
+### Security
+
+- The server sends a Content-Security-Policy with the club's HTML: scripts
+  only from the club, `CLUB_ASSET_ORIGIN` and the `<model-viewer>` CDNs, no
+  inline script or `eval`. `CLUB_CSP` picks `report-only` (default), `enforce`
+  or `off`; violations go to the new `POST /api/csp-report`, are logged and
+  counted in `csp_reports_total`. Framing by other sites is refused in every
+  mode unless `CLUB_FRAME_ANCESTORS` allows it.
+
 ## [1.0.1] - 2026-12-15
 
 `1.0.0` on npm was published on 2026-12-15 from the tree that already held the
@@ -44,10 +60,6 @@ subcommand and the npm install commands.
 
 ### Added
 
-- `npm run build:site` writes `_site/_headers` with the Content-Security-Policy
-  (enforced) for Cloudflare Pages and Netlify. The docs pages' copy-button
-  script moved from an inline `<script>` to `assets/site.js` so it runs under
-  that policy.
 - `npx -y x402-strip-club mcp` runs the stdio MCP server (same as
   `x402-strip-club-mcp`). The MCP Registry entry (server.json) uses it, because
   registry clients can only append arguments to `npx x402-strip-club`, which on
@@ -88,12 +100,6 @@ subcommand and the npm install commands.
 
 ### Security
 
-- The server sends a Content-Security-Policy with the club's HTML: scripts
-  only from the club, `CLUB_ASSET_ORIGIN` and the `<model-viewer>` CDNs, no
-  inline script or `eval`. `CLUB_CSP` picks `report-only` (default), `enforce`
-  or `off`; violations go to the new `POST /api/csp-report`, are logged and
-  counted in `csp_reports_total`. Framing by other sites is refused in every
-  mode unless `CLUB_FRAME_ANCESTORS` allows it.
 
 - The stdio MCP payer and `examples/tip-agent.mjs` pay only Circle USDC on
   mainnet or devnet (exact mint, 6 decimals). Before, an accept merely
