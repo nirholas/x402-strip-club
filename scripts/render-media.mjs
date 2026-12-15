@@ -174,6 +174,19 @@ function checkEmojiFont() {
 	} catch { /* no fc-list: not a fontconfig system */ }
 }
 
+/**
+ * Wait for the club to draw `frames` more frames. The scene clamps each frame's
+ * dt (0.066 s), so camera moves and walk-ins finish after a number of frames,
+ * not seconds: on SwiftShader a fixed sleep catches the camera mid-flight.
+ */
+async function settle(page, frames = Number(process.env.SETTLE_FRAMES ?? 90)) {
+	await page.evaluate((n) => new Promise((done) => {
+		let i = 0;
+		const step = () => (++i >= n ? done() : requestAnimationFrame(step));
+		requestAnimationFrame(step);
+	}), frames);
+}
+
 function note(errors) {
 	return errors.length ? ` (page errors: ${errors.slice(0, 3).join(' | ')})` : '';
 }
@@ -190,6 +203,7 @@ async function renderScreenshot(browser, origin, sharp) {
 	try {
 		const { page, errors, mode } = await openClub(context, origin, process.env.SCREENSHOT_QUERY ?? '?demo');
 		if (mode !== '3d') return console.warn(`[media] no WebGL in headless Chromium (mode=${mode}); skipping screenshot`);
+		await settle(page);
 		await page.waitForTimeout(Number(process.env.SCREENSHOT_WAIT_MS ?? 15000));
 		await savePng(sharp, await page.screenshot({ type: 'png' }), 'screenshot.png', '1280x720', note(errors));
 	} finally {
@@ -202,8 +216,10 @@ async function renderMobile(browser, origin, sharp) {
 	try {
 		const { page, errors, mode } = await openClub(context, origin);
 		if (mode !== '3d') return console.warn(`[media] no WebGL in headless Chromium (mode=${mode}); skipping mobile`);
-		// A phone starts on a close camera; the house cam (key 0) shows all three poles.
-		await page.keyboard.press('0');
+		// A phone opens on pole 1's VIP cam. MOBILE_CAM picks another view by the
+		// club's keyboard shortcut: 1-3 a pole's VIP cam, 0 the house cam.
+		if (process.env.MOBILE_CAM) await page.keyboard.press(process.env.MOBILE_CAM);
+		await settle(page);
 		await page.waitForTimeout(Number(process.env.SCREENSHOT_WAIT_MS ?? 15000));
 		await savePng(sharp, await page.screenshot({ type: 'png' }), 'mobile.png', '390x844@2x', note(errors));
 	} finally {
@@ -225,6 +241,7 @@ async function renderGif(browser, origin, sharp) {
 	try {
 		const { page, errors, mode } = await openClub(context, origin);
 		if (mode !== '3d') return console.warn(`[media] no WebGL in headless Chromium (mode=${mode}); skipping GIF`);
+		await settle(page);
 		await page.waitForTimeout(Number(process.env.SCREENSHOT_WAIT_MS ?? 15000));
 		const frames = [];
 		const grab = async () => frames.push(await sharp(await page.screenshot({ type: 'png' })).resize({ width: OUT_W }).png().toBuffer());

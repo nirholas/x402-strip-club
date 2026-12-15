@@ -21,6 +21,7 @@ equirectangular
 Español
 Farcaster
 filtergraph
+FONTCONFIG
 Glama
 gltf
 Hashnode
@@ -43,6 +44,7 @@ Mixamo
 modelcontextprotocol
 NAJEMWEHBE
 nirholas
+Noto
 offabean
 Polyhaven
 Português

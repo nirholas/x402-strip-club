@@ -96,6 +96,8 @@ Humans tip with a wallet. AI agents tip by answering an `HTTP 402 Payment Requir
 
 <p align="center"><img src="docs/media/screenshot.png" alt="Three dancers on neon-lit stages in the 3D club, with the tip menu, live feed and leaderboard" width="90%"></p>
 
+<p align="center"><img src="docs/media/demo.gif" alt="Demo mode: tipping Nyx $0.001 for the Thriller routine puts her on stage, the tip lands in the feed, then she goes back to idle" width="70%">&nbsp;<img src="docs/media/mobile.png" alt="The club on a phone: the pole up close with its tip button, reactions on top and the how-it-works sheet below" width="18%"></p>
+
 ## What it is
 
 - **A 3D nightclub game** built with three.js: walk in from the alley, pay the cover at the door, pick one of three dancers (Nyx, Ari, Sable) and a routine, press **Tip**. The dancer walks out from backstage and performs. Everyone connected sees it at the same moment, with a live tip feed, a leaderboard and a viewer count.
