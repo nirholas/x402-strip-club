@@ -23,6 +23,7 @@ import { ataOf } from './x402/verify.mjs';
 const USAGE = `x402 Strip Club server
 
 Usage: x402-strip-club [--help] [--version]
+       x402-strip-club mcp [--url <club>]   stdio MCP server (x402-strip-club-mcp)
 
 Configured with environment variables (or a .env file in the working
 directory). With nothing set it runs in demo mode on port 8787.

@@ -208,7 +208,7 @@ function payInstructions(baseUrl, path, accept) {
 	const a = describeAccept(accept);
 	return [
 		`To pay: GET ${baseUrl}${path}, read the 402 (PAYMENT-REQUIRED header, base64 JSON), sign a Solana v0 transaction holding only ComputeBudget instructions and one USDC TransferChecked of ${a?.amountAtomics ?? 'amount'} atomics to the token account of ${a?.payTo ?? 'payTo'}${a?.feePayer ? ` with fee payer ${a.feePayer}` : ' (you are the fee payer)'}, then repeat the GET with header PAYMENT-SIGNATURE: base64(JSON PaymentPayload { x402Version: 2, scheme: "exact", network, resource: { url }, accepted, payload: { transaction } }).`,
-		'Easiest: run the stdio MCP server locally with a funded agent keypair (X402_STRIP_CLUB_KEYPAIR=/path/agent.json npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp), or use examples/tip-agent.mjs from the repository.',
+		'Easiest: run the stdio MCP server locally with a funded agent keypair (X402_STRIP_CLUB_KEYPAIR=/path/agent.json npx -y -p x402-strip-club x402-strip-club-mcp), or use examples/tip-agent.mjs from the repository.',
 		'Humans can tip with a Solana wallet in the 3D club page.',
 	].join('\n');
 }
@@ -331,7 +331,7 @@ export async function buildSvmPayment({ accept, payer, resourceUrl, rpcUrl, fetc
 		spl = await import('@solana/spl-token');
 	} catch (err) {
 		if (err?.code !== 'ERR_MODULE_NOT_FOUND') throw err;
-		throw new Error('Paying needs @solana/web3.js and @solana/spl-token, which are not installed here. Run the npm package instead (npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp) or run `npm install` in the repository');
+		throw new Error('Paying needs @solana/web3.js and @solana/spl-token, which are not installed here. Run the npm package instead (npx -y -p x402-strip-club x402-strip-club-mcp) or run `npm install` in the repository');
 	}
 	const net = networkByName(accept.network);
 	const keypair = web3.Keypair.fromSecretKey(payer.secretKey);

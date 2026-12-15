@@ -3,7 +3,7 @@
 	"name": "io.github.nirholas/x402-strip-club",
 	"title": "x402 Strip Club",
 	"description": "Tip dancers in a 3D nightclub over x402 (USDC on Solana): read tips, quote prices, pay.",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"websiteUrl": "https://three.ws/club",
 	"repository": {
 		"url": "https://github.com/nirholas/x402-strip-club",
@@ -14,12 +14,17 @@
 			"registryType": "npm",
 			"registryBaseUrl": "https://registry.npmjs.org",
 			"identifier": "x402-strip-club",
-			"version": "1.0.0",
+			"version": "1.0.1",
 			"runtimeHint": "npx",
 			"transport": {
 				"type": "stdio"
 			},
-			"packageArguments": [],
+			"packageArguments": [
+				{
+					"type": "positional",
+					"value": "mcp"
+				}
+			],
 			"environmentVariables": [
 				{
 					"name": "X402_STRIP_CLUB_URL",

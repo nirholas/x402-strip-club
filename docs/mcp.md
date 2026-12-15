@@ -43,7 +43,7 @@ Resources: `x402-strip-club://docs/llms.txt`, `.../docs/api.md`,
 ## The stdio server
 
 ```sh
-npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp --help
+npx -y -p x402-strip-club x402-strip-club-mcp --help
 ```
 
 Once the package is on npm, `npx -y x402-strip-club-mcp` works too. From a clone,
@@ -112,14 +112,14 @@ Replace `https://your-club.example.com` with your club. The stdio command is the
 same everywhere:
 
 ```sh
-npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+npx -y -p x402-strip-club x402-strip-club-mcp
 ```
 
 ### Claude Code
 
 ```sh
-claude mcp add x402-strip-club -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
-claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -- npx -y -p x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p x402-strip-club x402-strip-club-mcp
 claude mcp add --transport http x402-strip-club https://your-club.example.com/mcp
 ```
 
@@ -144,7 +144,7 @@ through [.mcp.json](../.mcp.json).
   "mcpServers": {
     "x402-strip-club": {
       "command": "npx",
-      "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"],
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"],
       "env": { "X402_STRIP_CLUB_URL": "http://localhost:8787" }
     }
   }
@@ -168,7 +168,7 @@ connector with MCP server URL `https://your-club.example.com/mcp` and
 or `~/.cursor/mcp.json`:
 
 ```json
-{ "mcpServers": { "x402-strip-club": { "command": "npx", "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"] } } }
+{ "mcpServers": { "x402-strip-club": { "command": "npx", "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"] } } }
 ```
 
 Remote: `{ "mcpServers": { "x402-strip-club": { "url": "https://your-club.example.com/mcp" } } }`.
@@ -177,7 +177,7 @@ This repository ships [.cursor/mcp.json](../.cursor/mcp.json) for working on it.
 ### VS Code
 
 ```sh
-code --add-mcp '{"name":"x402-strip-club","command":"npx","args":["-y","-p","github:nirholas/x402-strip-club","x402-strip-club-mcp"]}'
+code --add-mcp '{"name":"x402-strip-club","command":"npx","args":["-y","-p","x402-strip-club","x402-strip-club-mcp"]}'
 ```
 
 Or `.vscode/mcp.json` (this repository has [one](../.vscode/mcp.json)):
@@ -195,7 +195,7 @@ remote use `"serverUrl": "https://your-club.example.com/mcp"`.
 
 ```sh
 gemini extensions install https://github.com/nirholas/x402-strip-club
-gemini mcp add x402-strip-club npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+gemini mcp add x402-strip-club npx -y -p x402-strip-club x402-strip-club-mcp
 ```
 
 The extension ([gemini-extension.json](../gemini-extension.json)) runs `bin/mcp.mjs`

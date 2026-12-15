@@ -62,7 +62,7 @@ docker compose up -d --build                                # Postgres 付き
 **ヘッドレス（API + MCP のみ、3D ページなし）、GitHub から直接：**
 
 ```sh
-npx -y -p github:nirholas/x402-strip-club x402-strip-club
+npx -y -p x402-strip-club x402-strip-club
 ```
 
 チュートリアル（英語）：[クラブをローカルで動かす](docs/tutorials/01-run-the-club-locally.md)、次に [devnet で本物のチップを受け取る](docs/tutorials/02-accept-real-tips-on-devnet.md)。
@@ -100,9 +100,9 @@ MCP サーバーは 2 つの形で提供されます：
 **Claude Code：**
 
 ```sh
-claude mcp add x402-strip-club -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -- npx -y -p x402-strip-club x402-strip-club-mcp
 # 特定のクラブを、エージェントウォレット付きで：
-claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p x402-strip-club x402-strip-club-mcp
 # リモート（鍵なし）：
 claude mcp add --transport http x402-strip-club https://your-club.example.com/mcp
 ```

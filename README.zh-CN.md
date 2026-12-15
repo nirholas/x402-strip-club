@@ -62,7 +62,7 @@ docker compose up -d --build                                # 搭配 Postgres
 **无界面模式（仅 API + MCP，无 3D 页面），直接从 GitHub 运行：**
 
 ```sh
-npx -y -p github:nirholas/x402-strip-club x402-strip-club
+npx -y -p x402-strip-club x402-strip-club
 ```
 
 教程（英文）：[在本地运行夜店](docs/tutorials/01-run-the-club-locally.md)，然后[在 devnet 上接收真实打赏](docs/tutorials/02-accept-real-tips-on-devnet.md)。
@@ -100,9 +100,9 @@ MCP 服务器有两种形式：
 **Claude Code：**
 
 ```sh
-claude mcp add x402-strip-club -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -- npx -y -p x402-strip-club x402-strip-club-mcp
 # 指定夜店，并使用智能体钱包：
-claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p x402-strip-club x402-strip-club-mcp
 # 远程（不持有密钥）：
 claude mcp add --transport http x402-strip-club https://your-club.example.com/mcp
 ```

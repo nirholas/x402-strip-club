@@ -1,6 +1,6 @@
 {
 	"name": "x402-strip-club",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"description": "Self-hostable 3D nightclub (three.js) where dancers perform when tipped $0.001 USDC over the x402 HTTP payment protocol on Solana. Humans tip with a wallet, AI agents pay the HTTP 402 or use the built-in MCP server. Demo mode needs no wallet.",
 	"keywords": [
 		"x402",
@@ -39,7 +39,7 @@
 	"type": "module",
 	"mcpName": "io.github.nirholas/x402-strip-club",
 	"bin": {
-		"x402-strip-club": "server/index.mjs",
+		"x402-strip-club": "bin/club.mjs",
 		"x402-strip-club-mcp": "bin/mcp.mjs"
 	},
 	"exports": {

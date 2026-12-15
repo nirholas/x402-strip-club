@@ -309,7 +309,7 @@ PAYMENT-REQUIRED: eyJ4NDAyVmVyc2lvbiI6Miwi...
   "mcpServers": {
     "x402-strip-club": {
       "command": "npx",
-      "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"],
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"],
       "env": { "X402_STRIP_CLUB_URL": "https://your-club.example" }
     }
   }

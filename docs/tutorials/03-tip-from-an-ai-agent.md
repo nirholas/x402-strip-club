@@ -106,7 +106,7 @@ wallet and a spend cap, pointed at your club:
 
 ```sh
 X402_STRIP_CLUB_URL=http://localhost:8787 X402_STRIP_CLUB_KEYPAIR=./agent.json \
-X402_STRIP_CLUB_MAX_USDC=0.001 npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+X402_STRIP_CLUB_MAX_USDC=0.001 npx -y -p x402-strip-club x402-strip-club-mcp
 ```
 
 Register that command in your MCP client ([setup for every client](../mcp.md#client-setup))

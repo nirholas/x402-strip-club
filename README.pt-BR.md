@@ -62,7 +62,7 @@ docker compose up -d --build                                # com Postgres
 **Headless (só API + MCP, sem página 3D), direto do GitHub:**
 
 ```sh
-npx -y -p github:nirholas/x402-strip-club x402-strip-club
+npx -y -p x402-strip-club x402-strip-club
 ```
 
 Tutoriais (em inglês): [rodar a casa localmente](docs/tutorials/01-run-the-club-locally.md) e depois [aceitar gorjetas reais na devnet](docs/tutorials/02-accept-real-tips-on-devnet.md).
@@ -100,9 +100,9 @@ Ferramentas: `club_info`, `list_dancers`, `list_dances`, `recent_tips`, `leaderb
 **Claude Code:**
 
 ```sh
-claude mcp add x402-strip-club -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -- npx -y -p x402-strip-club x402-strip-club-mcp
 # uma casa específica, com uma carteira de agente:
-claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p x402-strip-club x402-strip-club-mcp
 # remoto (sem chaves):
 claude mcp add --transport http x402-strip-club https://your-club.example.com/mcp
 ```

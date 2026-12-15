@@ -20,7 +20,7 @@ Dancers: `1` Nyx, `2` Ari, `3` Sable (clubs can rename them; see /api/club/confi
 ## MCP
 
 - Remote (Streamable HTTP, stateless, never holds keys): `http://localhost:8787/mcp`
-- Local stdio, can pay from an agent wallet within spend caps: `npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp` (env `X402_STRIP_CLUB_URL`, `X402_STRIP_CLUB_KEYPAIR`, `X402_STRIP_CLUB_MAX_USDC` default 0.01, `X402_STRIP_CLUB_SESSION_MAX_USDC` default 0.05)
+- Local stdio, can pay from an agent wallet within spend caps: `npx -y -p x402-strip-club x402-strip-club-mcp` (env `X402_STRIP_CLUB_URL`, `X402_STRIP_CLUB_KEYPAIR`, `X402_STRIP_CLUB_MAX_USDC` default 0.01, `X402_STRIP_CLUB_SESSION_MAX_USDC` default 0.05)
 - Tools: club_info, list_dancers, list_dances, recent_tips, leaderboard, get_payment_requirements, tip_dancer, pay_cover
 - Server card: http://localhost:8787/.well-known/mcp/server-card.json
 

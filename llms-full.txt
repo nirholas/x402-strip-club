@@ -20,7 +20,7 @@ Dancers: `1` Nyx, `2` Ari, `3` Sable (clubs can rename them; see /api/club/confi
 ## MCP
 
 - Remote (Streamable HTTP, stateless, never holds keys): `http://localhost:8787/mcp`
-- Local stdio, can pay from an agent wallet within spend caps: `npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp` (env `X402_STRIP_CLUB_URL`, `X402_STRIP_CLUB_KEYPAIR`, `X402_STRIP_CLUB_MAX_USDC` default 0.01, `X402_STRIP_CLUB_SESSION_MAX_USDC` default 0.05)
+- Local stdio, can pay from an agent wallet within spend caps: `npx -y -p x402-strip-club x402-strip-club-mcp` (env `X402_STRIP_CLUB_URL`, `X402_STRIP_CLUB_KEYPAIR`, `X402_STRIP_CLUB_MAX_USDC` default 0.01, `X402_STRIP_CLUB_SESSION_MAX_USDC` default 0.05)
 - Tools: club_info, list_dancers, list_dances, recent_tips, leaderboard, get_payment_requirements, tip_dancer, pay_cover
 - Server card: http://localhost:8787/.well-known/mcp/server-card.json
 
@@ -152,7 +152,7 @@ docker compose up -d --build                                # with Postgres
 **Headless (API + MCP only, no 3D page), straight from GitHub:**
 
 ```sh
-npx -y -p github:nirholas/x402-strip-club x402-strip-club
+npx -y -p x402-strip-club x402-strip-club
 ```
 
 Walkthrough: [run the club locally](docs/tutorials/01-run-the-club-locally.md), then [accept real tips on devnet](docs/tutorials/02-accept-real-tips-on-devnet.md).
@@ -218,9 +218,9 @@ Which club the stdio server talks to: `--url` or `X402_STRIP_CLUB_URL`; otherwis
 <summary><b>Claude Code</b></summary>
 
 ```sh
-claude mcp add x402-strip-club -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -- npx -y -p x402-strip-club x402-strip-club-mcp
 # a specific club, with an agent wallet:
-claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p x402-strip-club x402-strip-club-mcp
 # remote (no keys):
 claude mcp add --transport http x402-strip-club https://your-club.example.com/mcp
 ```
@@ -245,7 +245,7 @@ Settings → Developer → Edit Config (`claude_desktop_config.json`):
   "mcpServers": {
     "x402-strip-club": {
       "command": "npx",
-      "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"],
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"],
       "env": { "X402_STRIP_CLUB_URL": "http://localhost:8787" }
     }
   }
@@ -277,7 +277,7 @@ Or `~/.cursor/mcp.json`:
   "mcpServers": {
     "x402-strip-club": {
       "command": "npx",
-      "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"]
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"]
     }
   }
 }
@@ -290,7 +290,7 @@ Remote: `{ "mcpServers": { "x402-strip-club": { "url": "https://your-club.exampl
 <summary><b>VS Code (GitHub Copilot agent mode)</b></summary>
 
 ```sh
-code --add-mcp '{"name":"x402-strip-club","command":"npx","args":["-y","-p","github:nirholas/x402-strip-club","x402-strip-club-mcp"]}'
+code --add-mcp '{"name":"x402-strip-club","command":"npx","args":["-y","-p","x402-strip-club","x402-strip-club-mcp"]}'
 ```
 
 Or `.vscode/mcp.json`:
@@ -301,7 +301,7 @@ Or `.vscode/mcp.json`:
     "x402-strip-club": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"]
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"]
     }
   }
 }
@@ -320,7 +320,7 @@ Remote: `{ "servers": { "x402-strip-club": { "type": "http", "url": "https://you
   "mcpServers": {
     "x402-strip-club": {
       "command": "npx",
-      "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"]
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"]
     }
   }
 }
@@ -335,7 +335,7 @@ Remote: `{ "mcpServers": { "x402-strip-club": { "serverUrl": "https://your-club.
 ```sh
 gemini extensions install https://github.com/nirholas/x402-strip-club
 # or just the server:
-gemini mcp add x402-strip-club npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+gemini mcp add x402-strip-club npx -y -p x402-strip-club x402-strip-club-mcp
 ```
 
 Remote, in `~/.gemini/settings.json`: `{ "mcpServers": { "x402-strip-club": { "httpUrl": "https://your-club.example.com/mcp" } } }`
@@ -377,7 +377,7 @@ curl https://api.openai.com/v1/responses \
 <details>
 <summary><b>Any other MCP client, A2A agents, x402 directories</b></summary>
 
-- stdio: `npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp` (`--help` for options)
+- stdio: `npx -y -p x402-strip-club x402-strip-club-mcp` (`--help` for options)
 - Streamable HTTP: `POST https://<club>/mcp` (stateless JSON-RPC 2.0; protocol versions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05)
 - MCP server card: `/.well-known/mcp/server-card.json` and `/.well-known/mcp.json`
 - A2A agent card: `/.well-known/agent-card.json`
@@ -1107,7 +1107,7 @@ Resources: `x402-strip-club://docs/llms.txt`, `.../docs/api.md`,
 ## The stdio server
 
 ```sh
-npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp --help
+npx -y -p x402-strip-club x402-strip-club-mcp --help
 ```
 
 Once the package is on npm, `npx -y x402-strip-club-mcp` works too. From a clone,
@@ -1176,14 +1176,14 @@ Replace `https://your-club.example.com` with your club. The stdio command is the
 same everywhere:
 
 ```sh
-npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+npx -y -p x402-strip-club x402-strip-club-mcp
 ```
 
 ### Claude Code
 
 ```sh
-claude mcp add x402-strip-club -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
-claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -- npx -y -p x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p x402-strip-club x402-strip-club-mcp
 claude mcp add --transport http x402-strip-club https://your-club.example.com/mcp
 ```
 
@@ -1208,7 +1208,7 @@ through [.mcp.json](../.mcp.json).
   "mcpServers": {
     "x402-strip-club": {
       "command": "npx",
-      "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"],
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"],
       "env": { "X402_STRIP_CLUB_URL": "http://localhost:8787" }
     }
   }
@@ -1232,7 +1232,7 @@ connector with MCP server URL `https://your-club.example.com/mcp` and
 or `~/.cursor/mcp.json`:
 
 ```json
-{ "mcpServers": { "x402-strip-club": { "command": "npx", "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"] } } }
+{ "mcpServers": { "x402-strip-club": { "command": "npx", "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"] } } }
 ```
 
 Remote: `{ "mcpServers": { "x402-strip-club": { "url": "https://your-club.example.com/mcp" } } }`.
@@ -1241,7 +1241,7 @@ This repository ships [.cursor/mcp.json](../.cursor/mcp.json) for working on it.
 ### VS Code
 
 ```sh
-code --add-mcp '{"name":"x402-strip-club","command":"npx","args":["-y","-p","github:nirholas/x402-strip-club","x402-strip-club-mcp"]}'
+code --add-mcp '{"name":"x402-strip-club","command":"npx","args":["-y","-p","x402-strip-club","x402-strip-club-mcp"]}'
 ```
 
 Or `.vscode/mcp.json` (this repository has [one](../.vscode/mcp.json)):
@@ -1259,7 +1259,7 @@ remote use `"serverUrl": "https://your-club.example.com/mcp"`.
 
 ```sh
 gemini extensions install https://github.com/nirholas/x402-strip-club
-gemini mcp add x402-strip-club npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+gemini mcp add x402-strip-club npx -y -p x402-strip-club x402-strip-club-mcp
 ```
 
 The extension ([gemini-extension.json](../gemini-extension.json)) runs `bin/mcp.mjs`
@@ -2298,7 +2298,7 @@ wallet and a spend cap, pointed at your club:
 
 ```sh
 X402_STRIP_CLUB_URL=http://localhost:8787 X402_STRIP_CLUB_KEYPAIR=./agent.json \
-X402_STRIP_CLUB_MAX_USDC=0.001 npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+X402_STRIP_CLUB_MAX_USDC=0.001 npx -y -p x402-strip-club x402-strip-club-mcp
 ```
 
 Register that command in your MCP client ([setup for every client](../mcp.md#client-setup))

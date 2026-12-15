@@ -1,6 +1,6 @@
 {
 	"name": "x402-strip-club",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"description": "Tip dancers in a 3D nightclub with x402 micropayments (USDC on Solana) from Claude: MCP tools to read the club, quote x402 prices and tip, plus a skill with safe spending rules.",
 	"author": {
 		"name": "nirholas",

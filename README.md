@@ -91,7 +91,7 @@ docker compose up -d --build                                # with Postgres
 **Headless (API + MCP only, no 3D page), straight from GitHub:**
 
 ```sh
-npx -y -p github:nirholas/x402-strip-club x402-strip-club
+npx -y -p x402-strip-club x402-strip-club
 ```
 
 Walkthrough: [run the club locally](docs/tutorials/01-run-the-club-locally.md), then [accept real tips on devnet](docs/tutorials/02-accept-real-tips-on-devnet.md).
@@ -157,9 +157,9 @@ Which club the stdio server talks to: `--url` or `X402_STRIP_CLUB_URL`; otherwis
 <summary><b>Claude Code</b></summary>
 
 ```sh
-claude mcp add x402-strip-club -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -- npx -y -p x402-strip-club x402-strip-club-mcp
 # a specific club, with an agent wallet:
-claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p x402-strip-club x402-strip-club-mcp
 # remote (no keys):
 claude mcp add --transport http x402-strip-club https://your-club.example.com/mcp
 ```
@@ -184,7 +184,7 @@ Settings → Developer → Edit Config (`claude_desktop_config.json`):
   "mcpServers": {
     "x402-strip-club": {
       "command": "npx",
-      "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"],
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"],
       "env": { "X402_STRIP_CLUB_URL": "http://localhost:8787" }
     }
   }
@@ -216,7 +216,7 @@ Or `~/.cursor/mcp.json`:
   "mcpServers": {
     "x402-strip-club": {
       "command": "npx",
-      "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"]
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"]
     }
   }
 }
@@ -229,7 +229,7 @@ Remote: `{ "mcpServers": { "x402-strip-club": { "url": "https://your-club.exampl
 <summary><b>VS Code (GitHub Copilot agent mode)</b></summary>
 
 ```sh
-code --add-mcp '{"name":"x402-strip-club","command":"npx","args":["-y","-p","github:nirholas/x402-strip-club","x402-strip-club-mcp"]}'
+code --add-mcp '{"name":"x402-strip-club","command":"npx","args":["-y","-p","x402-strip-club","x402-strip-club-mcp"]}'
 ```
 
 Or `.vscode/mcp.json`:
@@ -240,7 +240,7 @@ Or `.vscode/mcp.json`:
     "x402-strip-club": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"]
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"]
     }
   }
 }
@@ -259,7 +259,7 @@ Remote: `{ "servers": { "x402-strip-club": { "type": "http", "url": "https://you
   "mcpServers": {
     "x402-strip-club": {
       "command": "npx",
-      "args": ["-y", "-p", "github:nirholas/x402-strip-club", "x402-strip-club-mcp"]
+      "args": ["-y", "-p", "x402-strip-club", "x402-strip-club-mcp"]
     }
   }
 }
@@ -274,7 +274,7 @@ Remote: `{ "mcpServers": { "x402-strip-club": { "serverUrl": "https://your-club.
 ```sh
 gemini extensions install https://github.com/nirholas/x402-strip-club
 # or just the server:
-gemini mcp add x402-strip-club npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+gemini mcp add x402-strip-club npx -y -p x402-strip-club x402-strip-club-mcp
 ```
 
 Remote, in `~/.gemini/settings.json`: `{ "mcpServers": { "x402-strip-club": { "httpUrl": "https://your-club.example.com/mcp" } } }`
@@ -316,7 +316,7 @@ curl https://api.openai.com/v1/responses \
 <details>
 <summary><b>Any other MCP client, A2A agents, x402 directories</b></summary>
 
-- stdio: `npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp` (`--help` for options)
+- stdio: `npx -y -p x402-strip-club x402-strip-club-mcp` (`--help` for options)
 - Streamable HTTP: `POST https://<club>/mcp` (stateless JSON-RPC 2.0; protocol versions 2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05)
 - MCP server card: `/.well-known/mcp/server-card.json` and `/.well-known/mcp.json`
 - A2A agent card: `/.well-known/agent-card.json`

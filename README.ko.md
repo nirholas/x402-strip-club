@@ -62,7 +62,7 @@ docker compose up -d --build                                # Postgres 포함
 **헤드리스 (API + MCP만, 3D 페이지 없음), GitHub에서 바로 실행:**
 
 ```sh
-npx -y -p github:nirholas/x402-strip-club x402-strip-club
+npx -y -p x402-strip-club x402-strip-club
 ```
 
 튜토리얼(영어): [클럽을 로컬에서 실행하기](docs/tutorials/01-run-the-club-locally.md), 그다음 [devnet에서 실제 팁 받기](docs/tutorials/02-accept-real-tips-on-devnet.md).
@@ -100,9 +100,9 @@ MCP 서버는 두 가지 형태로 제공됩니다:
 **Claude Code:**
 
 ```sh
-claude mcp add x402-strip-club -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -- npx -y -p x402-strip-club x402-strip-club-mcp
 # 특정 클럽을 에이전트 지갑과 함께:
-claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+claude mcp add x402-strip-club -e X402_STRIP_CLUB_URL=https://your-club.example.com -e X402_STRIP_CLUB_KEYPAIR=$HOME/agent.json -- npx -y -p x402-strip-club x402-strip-club-mcp
 # 원격 (키 없음):
 claude mcp add --transport http x402-strip-club https://your-club.example.com/mcp
 ```

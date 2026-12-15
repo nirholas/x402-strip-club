@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // x402 Strip Club MCP server over stdio.
 //
-//   npx -y -p github:nirholas/x402-strip-club x402-strip-club-mcp
+//   npx -y -p x402-strip-club x402-strip-club-mcp
 //   x402-strip-club-mcp --url https://club.example.com
 //
 // Which club: --url, else X402_STRIP_CLUB_URL, else http://localhost:8787 when

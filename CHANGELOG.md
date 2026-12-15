@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-15
+
+`1.0.0` on npm was published on 2026-12-15 from the tree that already held the
+Security, Fixed and Documentation entries below; `1.0.1` adds the `mcp`
+subcommand and the npm install commands.
+
+### Added
+
+- `npx -y x402-strip-club mcp` runs the stdio MCP server (same as
+  `x402-strip-club-mcp`). The MCP Registry entry (server.json) uses it, because
+  registry clients can only append arguments to `npx x402-strip-club`, which on
+  its own starts the club server.
+
+### Documentation
+
+- Install commands use the npm package (`npx -y -p x402-strip-club ...`)
+  instead of `github:nirholas/x402-strip-club`.
+
 ### Security
 
 - The stdio MCP payer and `examples/tip-agent.mjs` pay only Circle USDC on
