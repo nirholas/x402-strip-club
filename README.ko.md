@@ -59,7 +59,7 @@ docker run -p 8787:8787 --env-file .env x402-strip-club     # 사용자 설정
 docker compose up -d --build                                # Postgres 포함
 ```
 
-**헤드리스 (API + MCP만, 3D 페이지 없음), GitHub에서 바로 실행:**
+**헤드리스 (API + MCP만, 3D 페이지 없음), npm에서 바로 실행:**
 
 ```sh
 npx -y -p x402-strip-club x402-strip-club

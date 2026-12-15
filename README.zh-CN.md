@@ -59,7 +59,7 @@ docker run -p 8787:8787 --env-file .env x402-strip-club     # 你的配置
 docker compose up -d --build                                # 搭配 Postgres
 ```
 
-**无界面模式（仅 API + MCP，无 3D 页面），直接从 GitHub 运行：**
+**无界面模式（仅 API + MCP，无 3D 页面），直接从 npm 运行：**
 
 ```sh
 npx -y -p x402-strip-club x402-strip-club

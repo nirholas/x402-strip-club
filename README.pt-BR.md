@@ -59,7 +59,7 @@ docker run -p 8787:8787 --env-file .env x402-strip-club     # sua configuração
 docker compose up -d --build                                # com Postgres
 ```
 
-**Headless (só API + MCP, sem página 3D), direto do GitHub:**
+**Headless (só API + MCP, sem página 3D), direto do npm:**
 
 ```sh
 npx -y -p x402-strip-club x402-strip-club

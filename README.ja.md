@@ -59,7 +59,7 @@ docker run -p 8787:8787 --env-file .env x402-strip-club     # 独自の設定
 docker compose up -d --build                                # Postgres 付き
 ```
 
-**ヘッドレス（API + MCP のみ、3D ページなし）、GitHub から直接：**
+**ヘッドレス（API + MCP のみ、3D ページなし）、npm から直接：**
 
 ```sh
 npx -y -p x402-strip-club x402-strip-club
