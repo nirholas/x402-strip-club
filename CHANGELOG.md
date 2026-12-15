@@ -19,6 +19,10 @@ All notable changes to this project are documented here. The format follows
   prepared before handing it over.
 - The stdio MCP payer never pays more than the price `get_payment_requirements`
   quoted for the same resource in the session (`price_changed`).
+- MCP `tip_dancer` and `pay_cover` take an optional `expected_usdc`: the
+  price the user approved. If the club's fresh quote is any other amount the
+  call fails with `price_changed` before anything is signed, also when the
+  quote came from another session or client.
 - The stdio MCP payer and `examples/tip-agent.mjs` never sign a second payment
   while the first one's outcome is unknown: they resend the same payment on
   `retrySamePayment` and `payment_in_progress` (honouring `Retry-After`), and

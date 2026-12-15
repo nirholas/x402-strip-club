@@ -52,7 +52,7 @@ Suggested flow:
 1. club_info to learn the club's mode (demo or x402), network, prices and dancers.
 2. list_dancers / list_dances to pick a dancer id and a routine key.
 3. get_payment_requirements to quote the price. Tell the user the price and network and get explicit approval before spending real money.
-4. tip_dancer (or pay_cover). In demo mode it is free. With real payments it pays only if a payer wallet is configured on this MCP server, within its spend caps; otherwise it returns the x402 requirements and instructions.
+4. tip_dancer (or pay_cover), passing expected_usdc = the approved price so a changed price is refused before anything is signed. In demo mode it is free. With real payments it pays only if a payer wallet is configured on this MCP server, within its spend caps; otherwise it returns the x402 requirements and instructions.
 5. recent_tips / leaderboard to show what happened. People watch live at the club URL.
 
 Payments are final on-chain. Never raise a spend cap on the user's behalf.`;
@@ -79,7 +79,7 @@ const PROMPTS = [
 1. Call club_info and tell me in one line whether this club uses real payments or demo mode.
 2. If the dancer or routine is missing or ambiguous, call list_dancers / list_dances and pick sensible ones (say which).
 3. Call get_payment_requirements for that tip and show me the exact price, token, network and recipient.
-4. If it costs real money, stop and ask me to confirm. Only after I say yes, call tip_dancer.
+4. If it costs real money, stop and ask me to confirm. Only after I say yes, call tip_dancer with expected_usdc set to the price I approved (price.amountUsdc).
 5. Report the result: the routine, how long it runs, the transaction link if any, and the URL where I can watch.`,
 	},
 	{

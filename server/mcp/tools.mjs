@@ -396,7 +396,7 @@ const realSleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The club's "not known yet, send the same payment again" answers. */
 const isPendingAnswer = (r) => r.json?.retrySamePayment === true || r.json?.error === 'payment_in_progress';
 
-async function paidCall(ctx, { kind, path, maxUsdc }) {
+async function paidCall(ctx, { kind, path, maxUsdc, expectedUsdc }) {
 	const { client } = ctx;
 	const resourceUrl = client.baseUrl + path;
 	const cfg = await fetchConfig(ctx);
@@ -435,6 +435,22 @@ async function paidCall(ctx, { kind, path, maxUsdc }) {
 	}
 
 	// Caps first, then the network.
+	// The price the user approved, passed back explicitly: the fresh quote must
+	// be exactly that, or nothing is signed. This holds across sessions and
+	// clients, where the per-session quote memory below cannot.
+	if (expectedUsdc != null) {
+		let expected;
+		try {
+			expected = BigInt(toAtomics(String(expectedUsdc)));
+		} catch (err) {
+			return result(`Refused: expected_usdc ${err.message}. Nothing was paid.`, { ok: false, paid: false, error: 'invalid_expected_price', message: err.message, price: quote, resourceUrl }, { isError: true });
+		}
+		if (expected !== BigInt(accept.amount)) {
+			const was = usd(expected);
+			return result(`Refused: the approved price was ${was} USDC but the club now asks ${quote.amountUsdc} USDC. Nothing was paid; quote again with get_payment_requirements and ask the user.`,
+				{ ok: false, paid: false, error: 'price_changed', expectedUsdc: was, price: quote, resourceUrl }, { isError: true });
+		}
+	}
 	// The user approved the quoted price; if the club asks for more now, stop.
 	const quoted = ctx.spend.quotes?.get(resourceUrl);
 	if (quoted != null && BigInt(accept.amount) > BigInt(quoted)) {
@@ -530,6 +546,11 @@ const maxUsdcProp = {
 	type: 'string',
 	pattern: '^\\d+(\\.\\d{1,6})?$',
 	description: 'Optional: refuse to pay more than this many USDC for this call (decimal string, e.g. "0.001"). Can only lower the configured cap, never raise it.',
+};
+const expectedUsdcProp = {
+	type: 'string',
+	pattern: '^\\d+(\\.\\d{1,6})?$',
+	description: 'Recommended with real money: the exact price in USDC the user approved (price.amountUsdc from get_payment_requirements, e.g. "0.001"). If the club now asks a different amount, nothing is signed and the call fails with price_changed.',
 };
 
 const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true };
@@ -744,7 +765,7 @@ export const TOOLS = [
 		description: 'Tip a dancer so she performs a routine on the 3D stage, live for everyone watching. In demo mode this is free and simply books the routine. With real payments it pays the quoted USDC price over x402 (exact scheme, Solana) from the configured agent wallet, within the per-call and per-session spend caps, and returns the ticket and transaction link. Without a configured wallet (or on a remote MCP endpoint) nothing is paid and the payment requirements plus instructions are returned instead. Payments are final: quote with get_payment_requirements and get the user\'s approval before calling this with real money.',
 		inputSchema: {
 			type: 'object',
-			properties: { dancer: dancerProp, dance: danceProp, max_usdc: maxUsdcProp },
+			properties: { dancer: dancerProp, dance: danceProp, max_usdc: maxUsdcProp, expected_usdc: expectedUsdcProp },
 			required: ['dancer', 'dance'],
 			additionalProperties: false,
 		},
@@ -754,17 +775,17 @@ export const TOOLS = [
 			const dance = String(args?.dance ?? '').trim().toLowerCase();
 			if (!/^[0-9]{1,2}$/.test(dancer)) throw Object.assign(new Error(`dancer must be a slot id like "1"; got "${dancer.slice(0, 20)}".`), { code: 'unknown_dancer' });
 			if (!DANCE_KEYS.includes(dance)) throw Object.assign(new Error(`Unknown dance "${dance.slice(0, 40)}". Pick one of: ${DANCE_KEYS.join(', ')}.`), { code: 'unknown_dance' });
-			return paidCall(ctx, { kind: 'tip', path: tipPath(dancer, dance), maxUsdc: args?.max_usdc });
+			return paidCall(ctx, { kind: 'tip', path: tipPath(dancer, dance), maxUsdc: args?.max_usdc, expectedUsdc: args?.expected_usdc });
 		},
 	},
 	{
 		name: 'pay_cover',
 		title: 'Pay the cover',
 		description: 'Pay the club\'s cover charge at the door and receive a door pass (tier newcomer, regular or vip, valid six hours). Free in demo mode or when the club sets a free door. With real payments it pays from the configured agent wallet within the spend caps; without one it returns the payment requirements instead. Payments are final: get the user\'s approval first.',
-		inputSchema: { type: 'object', properties: { max_usdc: maxUsdcProp }, additionalProperties: false },
+		inputSchema: { type: 'object', properties: { max_usdc: maxUsdcProp, expected_usdc: expectedUsdcProp }, additionalProperties: false },
 		annotations: { title: 'Pay the cover', ...PAY },
 		async handler(args, ctx) {
-			return paidCall(ctx, { kind: 'cover', path: COVER_PATH, maxUsdc: args?.max_usdc });
+			return paidCall(ctx, { kind: 'cover', path: COVER_PATH, maxUsdc: args?.max_usdc, expectedUsdc: args?.expected_usdc });
 		},
 	},
 ];

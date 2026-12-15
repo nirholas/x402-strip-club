@@ -1092,8 +1092,8 @@ extra dependencies.
 | `recent_tips` | yes | Latest tips: dancer, routine, payer, amount, transaction |
 | `leaderboard` | yes | Totals per dancer for `hour`, `day`, `week` or `all` |
 | `get_payment_requirements` | yes | The x402 `PaymentRequired` for a tip or the cover, without paying. In demo mode it reports "free" and sends nothing, so it never books a dance by accident |
-| `tip_dancer` | no | `dancer`, `dance`, optional `max_usdc`. Demo: books for free. x402: pays if a wallet is configured, else returns the requirements. Never pays more than the last `get_payment_requirements` quote for the same tip in this session |
-| `pay_cover` | no | Pays the cover and returns a door pass (tier, expiry) |
+| `tip_dancer` | no | `dancer`, `dance`, optional `max_usdc` and `expected_usdc`. Demo: books for free. x402: pays if a wallet is configured, else returns the requirements. With `expected_usdc` (the price the user approved, e.g. `"0.001"`) it refuses before signing if the club now asks any other amount; without it, it never pays more than the last `get_payment_requirements` quote for the same tip in this session |
+| `pay_cover` | no | Optional `max_usdc` and `expected_usdc` (as for `tip_dancer`). Pays the cover and returns a door pass (tier, expiry) |
 
 Every result has a short text summary and `structuredContent` (JSON). The read-only
 tools carry `readOnlyHint: true`; the paying tools carry `destructiveHint: true`
@@ -1308,7 +1308,7 @@ npx @modelcontextprotocol/inspector node bin/mcp.mjs --url http://localhost:8787
 | `paid: "unknown"`, `status: "pending"` | The payment was sent but not seen confirmed. Do not pay again: call the same tool with the same arguments within two minutes to resend the same payment, or check `recent_tips` |
 | `payment_required` from `tip_dancer` | Nothing was paid: no wallet is configured, or you are on the remote endpoint. Set `X402_STRIP_CLUB_KEYPAIR` on the stdio server |
 | `spend_cap` | The price or the session total is above the caps. Refused payments that were already handed to the club count too. Raise `X402_STRIP_CLUB_MAX_USDC` / `X402_STRIP_CLUB_SESSION_MAX_USDC` deliberately |
-| `price_changed` | The club now asks more than `get_payment_requirements` quoted for this resource in this session. Nothing was paid: quote again and ask the user before paying the new price |
+| `price_changed` | The club now asks a different amount than the `expected_usdc` you passed, or more than `get_payment_requirements` quoted for this resource in this session. Nothing was signed or paid: quote again and ask the user before paying the new price |
 | `insufficient_funds` | The agent wallet needs USDC, and a little SOL when the club does not sponsor fees |
 | `Paying needs @solana/web3.js` | You ran `bin/mcp.mjs` from a folder without `node_modules`. Use the `npx` command or `npm install` |
 | The client shows no tools | Run the command in a terminal: it should wait silently on stdin. `--help` prints options; logs go to stderr |
@@ -2627,6 +2627,7 @@ If the `x402-strip-club` MCP server is connected, use its tools instead of raw H
 ## Rules for spending
 
 - **Always quote before paying.** Tell the user the amount, token (USDC), network (mainnet or devnet) and recipient from `get_payment_requirements`, and get an explicit yes for real-money payments. Demo mode needs no approval.
+- Pass the approved price as `expected_usdc` to `tip_dancer` / `pay_cover`; a changed price is then refused before anything is signed.
 - Never raise a spend cap or pass `max_usdc` above what the user approved. Defaults: 0.01 USDC per call, 0.05 per session.
 - Payments are final; there are no refunds on-chain. Never sign a second payment because the first one looks stuck:
   - If a refusal body has `retrySamePayment: true` (`settlement_timeout`, or `replayed` "already being settled"), resend the **same** `PAYMENT-SIGNATURE` once to learn the outcome.

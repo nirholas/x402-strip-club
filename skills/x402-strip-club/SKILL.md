@@ -24,6 +24,7 @@ If the `x402-strip-club` MCP server is connected, use its tools instead of raw H
 ## Rules for spending
 
 - **Always quote before paying.** Tell the user the amount, token (USDC), network (mainnet or devnet) and recipient from `get_payment_requirements`, and get an explicit yes for real-money payments. Demo mode needs no approval.
+- Pass the approved price as `expected_usdc` to `tip_dancer` / `pay_cover`; a changed price is then refused before anything is signed.
 - Never raise a spend cap or pass `max_usdc` above what the user approved. Defaults: 0.01 USDC per call, 0.05 per session.
 - Payments are final; there are no refunds on-chain. Never sign a second payment because the first one looks stuck:
   - If a refusal body has `retrySamePayment: true` (`settlement_timeout`, or `replayed` "already being settled"), resend the **same** `PAYMENT-SIGNATURE` once to learn the outcome.

@@ -205,6 +205,35 @@ describe('tools/call', () => {
 		expect(spend.spentAtomics).toBe(0n);
 	});
 
+	it('expected_usdc: refuses without signing when the fresh quote differs from the approved price', async () => {
+		let builds = 0;
+		const calls = [];
+		const spend = createSpendLedger({ maxUsdc: '0.01', sessionMaxUsdc: '1' });
+		// A fresh session: no get_payment_requirements quote to fall back on.
+		const s = server({ mode: 'x402', calls, payer: { publicKey: 'Agent111', secretKey: new Uint8Array(64) }, spend, buildPayment: async () => `signed-${++builds}` });
+		for (const [tool, args] of [['tip_dancer', { dancer: '1', dance: 'rumba' }], ['pay_cover', {}]]) {
+			for (const approved of ['0.0005', '0.002']) {
+				const r = await call(s, tool, { ...args, expected_usdc: approved });
+				expect(r.result.isError).toBe(true);
+				expect(r.result.structuredContent).toMatchObject({ ok: false, paid: false, error: 'price_changed', expectedUsdc: approved, price: { amountAtomics: '1000' } });
+			}
+		}
+		expect(builds).toBe(0);
+		expect(spend.spentAtomics).toBe(0n);
+		expect(spend.pending.size).toBe(0);
+		// the matching price goes ahead (this fake club then refuses the payment)
+		const ok = await call(s, 'tip_dancer', { dancer: '1', dance: 'rumba', expected_usdc: '0.001' });
+		expect(ok.result.structuredContent.error).not.toBe('price_changed');
+		expect(builds).toBe(1);
+	});
+
+	it('expected_usdc must be a decimal USDC string', async () => {
+		const s = server({ mode: 'x402', payer: { publicKey: 'Agent111', secretKey: new Uint8Array(64) }, buildPayment: async () => 'never' });
+		const r = await call(s, 'tip_dancer', { dancer: '1', dance: 'rumba', expected_usdc: '1e-3' });
+		expect(JSON.stringify(r)).toMatch(/expected_usdc/);
+		expect(r.result?.structuredContent?.paid ?? false).not.toBe(true);
+	});
+
 	describe('a payment whose outcome is not known yet', () => {
 		// A club that answers paid requests from a script; unpaid ones get the usual 402.
 		function scriptedClub(answers, seen) {
