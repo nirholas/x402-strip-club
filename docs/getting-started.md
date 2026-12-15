@@ -32,6 +32,10 @@ still has to be paid.)
 Devices without WebGL 2 get a 2D version of the club automatically; add `?lite`
 to the URL to try it.
 
+The page follows the browser's language (English, Español, Português (Brasil),
+日本語, 한국어, 简体中文); add `?lang=ja` (or `es`, `pt-BR`, `ko`, `zh-CN`, `en`)
+or use the picker in the top bar to choose.
+
 ## Production build
 
 ```sh

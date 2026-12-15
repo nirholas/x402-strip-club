@@ -37,6 +37,10 @@ describe('locale tables', () => {
 		}
 	});
 
+	it('every translated locale has a table', () => {
+		expect(Object.keys(TABLES)).toEqual(TRANSLATED);
+	});
+
 	it('each translated table has exactly the English keys', () => {
 		for (const [l, table] of Object.entries(TABLES)) {
 			expect(Object.keys(table).sort(), l).toEqual(Object.keys(en).sort());
@@ -104,6 +108,12 @@ describe('t', () => {
 		expect(t('lb.tips', { n: 1 })).toBe('1 tip');
 		expect(t('lb.tips', { n: 3 })).toBe('3 tips');
 		expect(t('pole.stats', { people: 2 })).toBe('2 from people · {agents} from agents');
+	});
+
+	it('uses a translated table once set', () => {
+		setLocale('ja', TABLES.ja);
+		expect(t('pole.tip', { price: '$0.001' })).toContain('$0.001');
+		expect(t('pole.tip', { price: '$0.001' })).not.toBe('Tip $0.001');
 	});
 
 	it('falls back to English for a missing key, and to the key for an unknown one', () => {

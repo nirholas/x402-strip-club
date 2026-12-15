@@ -34,8 +34,13 @@ export const LOCALE_NAMES = Object.freeze({
 });
 
 // Each table is its own chunk: an English visitor never downloads the others.
-// Filled in as the translated tables land; a locale without one stays English.
-const LOADERS = {};
+const LOADERS = {
+	es: () => import('./es.js'),
+	'pt-BR': () => import('./pt-BR.js'),
+	ja: () => import('./ja.js'),
+	ko: () => import('./ko.js'),
+	'zh-CN': () => import('./zh-CN.js'),
+};
 
 let current = 'en';
 let table = en;

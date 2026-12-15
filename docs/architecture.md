@@ -134,3 +134,17 @@ using `shared/`. Tabs on the same origin share one room through
 
 Devices without WebGL 2 get `src/club-lite.js`, a 2D version of the club that
 uses the same API, checkout and live feed. Add `?lite` to any URL to force it.
+
+## UI language
+
+The page's copy lives in `src/i18n/`: `en.js` is the source of truth and
+`es`, `pt-BR`, `ja`, `ko` and `zh-CN` mirror its keys (the same languages as
+the translated READMEs). `src/main.js` picks the language from `?lang=` (for
+example `?lang=ja`), then the browser's languages, then English, before any
+scene module renders; a string a locale lacks falls back to English, and each
+locale is its own chunk, loaded only when picked. Static markup carries
+`data-i18n` keys, prices and counts use the locale's number format, and the
+top bar has a language picker. Dancer and routine names, the club's name,
+x402 / USDC / Solana and messages the server sends are not translated.
+`tests/client/i18n.test.js` holds every locale to English's keys,
+placeholders and markup.

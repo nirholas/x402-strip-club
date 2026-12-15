@@ -12,6 +12,12 @@ All notable changes to this project are documented here. The format follows
   (enforced) for Cloudflare Pages and Netlify. The docs pages' copy-button
   script moved from an inline `<script>` to `assets/site.js` so it runs under
   that policy.
+- The club UI in Spanish, Brazilian Portuguese, Japanese, Korean and Simplified
+  Chinese, besides English (the languages of the translated READMEs). The page
+  follows `?lang=`, then the browser's languages; a language picker sits in the
+  top bar. Prices, counts and times use the locale's number and time format.
+  Dancer and routine names, x402 / USDC / Solana and server messages stay as
+  they are; the chatter of the line outside the door stays English.
 
 ### Changed
 

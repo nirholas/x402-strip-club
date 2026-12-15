@@ -40,7 +40,9 @@ Step-by-step walkthroughs, in order of difficulty. See the [tutorial index](tuto
 | Server, `CLUB_PAYMENTS=x402` | Real USDC on devnet or mainnet | Node 22+, a Solana wallet, an RPC | Production (live: [three.ws/club](https://three.ws/club)) |
 
 Devices without WebGL 2 get a lightweight 2D version of the club automatically;
-add `?lite` to the URL to force it, or `?express` to skip the walk-in.
+add `?lite` to the URL to force it, or `?express` to skip the walk-in. The UI
+speaks English, Spanish, Brazilian Portuguese, Japanese, Korean and Simplified
+Chinese (`?lang=`, or the browser's language).
 
 The content is a stylised, non-explicit nightclub game: clothed avatars dance
 routines, with no nudity or sexual content.
