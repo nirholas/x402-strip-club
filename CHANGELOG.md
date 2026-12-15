@@ -90,6 +90,9 @@ All notable changes to this project are documented here. The format follows
 - The "Not tonight" door has a way back (button and Escape); the avatar and
   agent pickers trap and restore focus, and Escape there no longer resets the
   camera.
+- The client build ships the Draco and Basis decoders once (2.7 MB smaller):
+  Vite no longer bundles three.js's default decoder copies, which the club
+  never fetches, and `public/three/` drops the unused glTF-branch Draco build.
 
 ### Added
 

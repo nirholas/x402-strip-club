@@ -185,6 +185,35 @@ function clubExtras() {
 	};
 }
 
+/**
+ * three.js's DRACOLoader and KTX2Loader carry default decoder URLs written as
+ * `new URL('../libs/...', import.meta.url)`, so Vite emits every decoder
+ * (both Draco variants plus Basis, ~1.9 MB) as hashed assets. The client never
+ * fetches them: src/loaders/gltf.js always points the loaders at public/three/.
+ * Blank the defaults so the build ships one copy, and warn if a three.js
+ * upgrade changes the pattern and the copies come back.
+ */
+export const THREE_DECODER_URL = /new URL\(\s*(['"])\.\.\/libs\/(?:draco|basis)\/[^'"]+\1\s*,\s*import\.meta\.url\s*\)\.toString\(\)/g;
+const THREE_DECODER_MODULE = /node_modules\/three\/examples\/jsm\/loaders\/(?:DRACOLoader|KTX2Loader)\.js$/;
+
+export function threeDecoderDefaults() {
+	return {
+		name: 'club-three-decoder-defaults',
+		apply: 'build',
+		enforce: 'pre',
+		transform(code, id) {
+			if (!THREE_DECODER_MODULE.test(id.split('?')[0])) return null;
+			const out = code.replace(THREE_DECODER_URL, "''");
+			if (out === code) this.warn(`${id}: no default decoder URLs found; check the duplicate decoder assets in the build`);
+			return { code: out, map: null };
+		},
+		generateBundle(_opts, bundle) {
+			const dupes = Object.keys(bundle).filter((f) => /^assets\/(?:draco|basis)_/.test(f));
+			if (dupes.length) this.warn(`three.js decoders bundled as assets (never fetched): ${dupes.join(', ')}`);
+		},
+	};
+}
+
 /** Mount the Node API in the dev server (lazily, so builds never need it). */
 function clubDevApi() {
 	return {
@@ -245,7 +274,7 @@ export default defineConfig({
 		__CLUB_STATIC__: JSON.stringify(STATIC),
 		__CLUB_VERSION__: JSON.stringify(PKG.version),
 	},
-	plugins: [...clubHtml(), clubExtras(), clubDevApi()],
+	plugins: [threeDecoderDefaults(), ...clubHtml(), clubExtras(), clubDevApi()],
 	server: {
 		port: Number(process.env.VITE_PORT) || 5173,
 	},
