@@ -93,7 +93,7 @@
 		"@solana/web3.js": "^3.2.1"
 	},
 	"optionalDependencies": {
-		"postgres": "^3.4.7"
+		"postgres": "^4.3.0"
 	},
 	"devDependencies": {
 		"@gltf-transform/core": "^4.4.0",
