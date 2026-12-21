@@ -104,7 +104,7 @@
 		"@solana/kit": "^8.6.0",
 		"@wallet-standard/app": "^1.1.0",
 		"cspell": "^10.7.0",
-		"markdownlint-cli2": "^0.24.2",
+		"markdownlint-cli2": "^0.25.0",
 		"marked": "^15.0.12",
 		"meshoptimizer": "^0.25.0",
 		"playwright": "^1.57.0",
