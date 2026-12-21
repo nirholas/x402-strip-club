@@ -100,7 +100,7 @@
 		"@gltf-transform/extensions": "^4.4.0",
 		"@gltf-transform/functions": "^4.4.0",
 		"@pixiv/three-vrm-animation": "^3.6.1",
-		"@solana-program/token": "^0.18.0",
+		"@solana-program/token": "^0.19.0",
 		"@solana/kit": "^8.6.0",
 		"@wallet-standard/app": "^1.1.0",
 		"cspell": "^10.7.0",
